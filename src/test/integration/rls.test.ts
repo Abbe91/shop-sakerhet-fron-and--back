@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { readFileSync } from 'node:fs';
+import WebSocket from 'ws';
+
+// supabase-js initialises a realtime client that needs a global WebSocket (Node < 22).
+(globalThis as { WebSocket?: unknown }).WebSocket ??= WebSocket;
 
 /**
  * RLS integration tests against the LIVE shop Supabase project.

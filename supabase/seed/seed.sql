@@ -138,7 +138,7 @@ begin
       subtotal_ore, vat_ore, total_ore, terms_accepted, angerratt_ack, placed_at
     ) values (
       cust,
-      case when is_bus then 'business' else 'private' end,
+      (case when is_bus then 'business' else 'private' end)::public.customer_type,
       st,
       jsonb_build_object('name', case when is_bus then 'Byggföretaget AB' else 'Anna Privat' end),
       329600, 82400, 412000, true, true,
