@@ -160,8 +160,11 @@ only when `lint`, `typecheck`, `test`, `build` all pass with zero errors.
 - **Phase 2 — Foundation.** Next.js/TS strict, Tailwind + shadcn + tokens, Supabase clients, Zod base,
   `.env.example`, money/i18n libs, brand Header/Footer matching main site, copy & optimize assets.
   _Checkpoint:_ themed shell renders; typecheck/lint/build green.
-- **Phase 3 — Data model & pricing core.** All migrations + RLS; seed script; port `lib/pricing` reading
-  DB coefficients; `/api/price`; state machine. _Checkpoint:_ 100 % unit coverage on pricing/VAT/state.
+- **Phase 3 — Data model & pricing core.** ✅ (branch `phase-3-data-pricing`) — migrations `0001–0007`
+  with RLS on every table + seed (`supabase/`); `lib/pricing` ported to öre with DB-injectable
+  coefficients (seed fallback) + Zod `/api/price`; order state machine (`lib/orders`). _Checkpoint met:_
+  **100 % unit coverage** on pricing/VAT/state (72 tests); typecheck/lint/build green. Migrations not yet
+  applied to a real Supabase project (pending provisioning + sign-off, §9).
 - **Phase 4 — Storefront.** Home, model pages, configurator + live SVG preview + measuring guide, cart,
   `/designa` import, quote flow. _Checkpoint:_ configure → price → add to cart works; Lighthouse ≥ 90.
 - **Phase 5 — Checkout & accounts.** Privat/företag checkout, terms + ångerrätt checkbox, shipping quote,

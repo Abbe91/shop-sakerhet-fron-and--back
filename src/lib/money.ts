@@ -44,7 +44,7 @@ export function grossFromNet(net: Ore, rate: number): Ore {
 const SEK_FORMAT = new Intl.NumberFormat('sv-SE', {
   style: 'currency',
   currency: 'SEK',
-  minimumFractionDigits: 0,
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
