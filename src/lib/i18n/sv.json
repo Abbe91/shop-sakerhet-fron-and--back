@@ -1,0 +1,99 @@
+{
+  "nav": {
+    "home": "Hem",
+    "models": "Modeller",
+    "configurator": "Konfigurator",
+    "howItWorks": "Så fungerar det",
+    "about": "Om oss",
+    "faq": "Vanliga frågor",
+    "contact": "Kontakt",
+    "cart": "Varukorg",
+    "account": "Mitt konto",
+    "requestQuote": "Begär offert",
+    "mainSite": "sakerhetab.se",
+    "designer": "Designa eget"
+  },
+  "hero": {
+    "eyebrow": "Säkerhetab · Erfarenhet sedan 1990",
+    "title": "Måttbeställda fönstergaller i stål",
+    "subtitle": "Varje galler tillverkas efter dina egna mått. Välj modell, ange bredd och höjd, så får du pris och en produktionsritning att godkänna innan tillverkning.",
+    "ctaConfigure": "Konfigurera ditt galler",
+    "ctaModels": "Se modeller"
+  },
+  "trust": {
+    "since": "Erfarenhet sedan 1990",
+    "warranty": "3 års garanti",
+    "madeInSweden": "Tillverkat i Sverige",
+    "fskatt": "Godkänd för F-skatt",
+    "delivery": "Leverans i hela Sverige"
+  },
+  "howItWorks": {
+    "heading": "Så fungerar det",
+    "steps": [
+      {
+        "title": "Mät",
+        "text": "Mät bredd och höjd på fönstret. Vi visar hur du mäter rätt."
+      },
+      {
+        "title": "Konfigurera",
+        "text": "Välj modell, godstjocklek, öppningsbart och lås. Du ser priset direkt."
+      },
+      {
+        "title": "Godkänn ritning",
+        "text": "Vi tar fram en produktionsritning som du godkänner innan tillverkning."
+      },
+      {
+        "title": "Leverans",
+        "text": "Efter betalning tillverkas gallret och levereras, cirka 4 veckor."
+      }
+    ]
+  },
+  "models": {
+    "heading": "Våra modeller",
+    "intro": "Inget säljs i standardmått. Modellerna är formmallar – gallret tillverkas efter dina mått.",
+    "fromPrice": "Från",
+    "quoteOnly": "Pris enligt offert",
+    "configure": "Konfigurera",
+    "requestQuote": "Begär offert",
+    "items": {
+      "A": { "name": "Modell A – Rutor", "short": "Kvadratiska hål, skuret ur en stålplåt." },
+      "B": { "name": "Modell B – Liggande", "short": "Liggande rektanglar, skuret ur en stålplåt." },
+      "C": { "name": "Modell C – Stående", "short": "Stående rektanglar, skuret ur en stålplåt." },
+      "D": { "name": "Modell D – Runtnät fyrkant", "short": "Rutnät, skuret ur en stålplåt." },
+      "K": { "name": "Modell K – Egendesignat galler", "short": "Rita ditt eget galler i designern. Pris enligt offert." },
+      "S": { "name": "Modell S – Smidesgaller", "short": "Smitt galler – den enda svetsade modellen. Pris enligt offert." }
+    }
+  },
+  "footer": {
+    "tagline": "Måttbeställda fönstergaller i stål. Erfarenhet sedan 1990. Tillverkat i Sverige.",
+    "quickLinks": "Snabblänkar",
+    "legal": "Villkor",
+    "contact": "Kontakt",
+    "rights": "Alla rättigheter förbehållna.",
+    "backToMain": "Till sakerhetab.se",
+    "installationNote": "Montering erbjuds i Göteborgsområdet. Leverans i hela Sverige."
+  },
+  "legal": {
+    "terms": "Köpvillkor",
+    "privacy": "Integritetspolicy",
+    "cookies": "Cookies",
+    "delivery": "Leverans & frakt",
+    "warranty": "Garanti",
+    "returns": "Returpolicy"
+  },
+  "price": {
+    "inclVat": "inkl. moms",
+    "exclVat": "exkl. moms",
+    "private": "Privat",
+    "business": "Företag",
+    "shippingNote": "Frakt tillkommer och beräknas i kassan.",
+    "priceNote": "Priset avser gallret."
+  },
+  "common": {
+    "loading": "Laddar …",
+    "error": "Något gick fel. Försök igen.",
+    "empty": "Inget att visa än.",
+    "readMore": "Läs mer",
+    "close": "Stäng"
+  }
+}

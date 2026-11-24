@@ -1,0 +1,54 @@
+# TODO — things mocked, derived, or left for human confirmation
+
+Convention in code: `// TODO(sakerhetab): …`. This file is the index of everything
+deferred, derived, or needing the owner's confirmation.
+
+## Needs owner / Peter confirmation
+
+- [ ] **4 mm steel price (derived).** Seeded as `4 mm = 6 mm − step (313 kr/m²) = 832 kr/m²`
+  (excl. moms). This is a placeholder default — Peter to confirm the real 4 mm cost.
+  Editable in admin → Pricing. _(owner: confirm)_
+- [ ] **10 mm & 12 mm steel price (derived).** Seeded `10 = 8 + step = 1771`, `12 = 10 + step = 2084`
+  kr/m². Carried over from the main site where they are also marked "confirm before next price
+  revision". _(owner: confirm)_
+- [ ] **Add-on costs.** `lackering 500, galvning 300, extraLack 500, gangjarn 473, bygelHang 525,
+  las 1325, vinkelMontering 525` (kr excl. moms) copied from the main site, where they are marked
+  "to be confirmed with Peter". _(owner: confirm)_
+- [ ] **Org number & legal company name.** Not final. Kept as editable `settings`; legal pages are
+  drafts marked `<!-- REVIEW: legal -->`. _(owner: provide final values + legal review)_
+
+## Divergences between the main site and the shop (do NOT edit the main site here)
+
+> Per owner instruction (2026-11-24): never edit the main-site repo from the shop. Differences are
+> listed here for the owner to reconcile in the main site separately.
+
+- [ ] **Models.** Shop uses **A, B, C, D, K, S**. Main site `quote_requests` CHECK allows
+  `A, B, C, D, unsure` (no K/S as data codes; S added later via migration `20261121_add_model_s`,
+  custom/EF via other migrations). If a `/designa` handoff sends a model code the shop doesn't map,
+  the shop treats it as a custom/quote. _(owner: align main site model codes if desired)_
+- [ ] **Thickness.** Shop uses **4, 6, 8, 10, 12 mm for all models**. Main site `quote_requests`
+  historically constrained thickness to `4, 6, 8` then widened via later migrations
+  (`20261121_add_4mm_12mm_thickness`). Confirm the main site now allows 10/12 so imported designs
+  don't fail validation. _(owner: verify main site)_
+
+## Mocked / dev-adapter now, real integration later
+
+- [ ] **PaymentProvider** — only `manual` (bank transfer / mark-as-paid) + `invoice` (B2B 30 days net)
+  at launch. Stripe / Klarna / Swish / Nets later. _(Phase 7)_
+- [ ] **ShippingProvider** — only `table_rate` (admin-editable rules) at launch. PostNord / Schenker /
+  DHL / Bring / Budbee later. _(Phase 7)_
+- [ ] **AccountingProvider** — CSV + SIE4 export only; Fortnox / Visma later. _(Phase 7)_
+- [ ] **AnalyticsProvider** — no-op until cookie consent; GA4 / Meta Pixel later. _(Phase 8)_
+
+## Platform notes
+
+- [ ] **Next.js security advisory.** `next@13.5.1` has a known security vulnerability
+  (nextjs.org/blog/security-update-2025-12-11). The **main site is also on 13.5.1**. Recommend
+  bumping **both** the shop and the main site to the latest patched **13.5.x** together (keeps
+  parity, same major). _(owner: approve a coordinated patch bump)_
+- [ ] **Supabase Node engine.** `@supabase/storage-js` wants Node ≥22; local dev is on Node 20
+  (warning only, builds fine). Netlify build image should use Node ≥20; confirm at deploy. _(Phase 8)_
+- [ ] **Next.js pinned to 13.5.1** to match the main site exactly (enables reuse of its pricing &
+  configurator code). The repo was scaffolded on Next 16.3.5; `AGENTS.md`'s auto-generated
+  "This is NOT the Next.js you know" block came from that scaffold and no longer applies once pinned
+  to 13.5.1 (its generator, `generate-agent-files.js`, does not exist in Next 13). _(see AGENTS.md note)_
