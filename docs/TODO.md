@@ -42,10 +42,13 @@ deferred, derived, or needing the owner's confirmation.
 
 ## Platform notes
 
-- [ ] **Next.js security advisory.** `next@13.5.1` has a known security vulnerability
-  (nextjs.org/blog/security-update-2025-12-11). The **main site is also on 13.5.1**. Recommend
-  bumping **both** the shop and the main site to the latest patched **13.5.x** together (keeps
-  parity, same major). _(owner: approve a coordinated patch bump)_
+- [x] **Next.js security advisory — DONE (2026-11-24).** Bumped **both** repos to the latest
+  patched **13.5.11** (shop branch `phase-2-foundation`; main site branch
+  `chore/next-security-patch-13.5.11`). The `next@13.5.1` deprecation/security warning is gone;
+  both repos typecheck + build green. Branches committed, **not pushed** — owner to review & merge.
+  Note: `npm audit` still reports other advisories only fixed by leaving the 13.x line (→16, a
+  breaking major) — out of scope given the main-site-parity decision; revisit if/when both repos
+  move off Next 13 together.
 - [ ] **Supabase Node engine.** `@supabase/storage-js` wants Node ≥22; local dev is on Node 20
   (warning only, builds fine). Netlify build image should use Node ≥20; confirm at deploy. _(Phase 8)_
 - [ ] **Next.js pinned to 13.5.1** to match the main site exactly (enables reuse of its pricing &
