@@ -7,9 +7,11 @@ import { usePathname } from 'next/navigation';
 import { Menu, X, Phone, ShoppingCart } from 'lucide-react';
 import { getTranslations } from '@/lib/i18n';
 import { phoneHref } from '@/lib/contact';
+import { useCart } from '@/components/cart/CartProvider';
 
 export default function Header() {
   const t = getTranslations('sv');
+  const { totals, hydrated } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
@@ -73,6 +75,11 @@ export default function Header() {
               aria-label={t.nav.cart}
             >
               <ShoppingCart className="w-4 h-4" />
+              {hydrated && totals.count > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
+                  {totals.count}
+                </span>
+              )}
             </Link>
 
             <Link
