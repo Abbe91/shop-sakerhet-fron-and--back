@@ -13,6 +13,12 @@ import { ADD_ON_IDS, type AddOnId, type PriceCoefficients } from './types';
  * the cookie-scoped server client.
  */
 export async function loadCoefficients(): Promise<PriceCoefficients> {
+  // Local dev without Supabase env → use seed coefficients. When the env is present,
+  // the real DB is the source of truth (values below merge over the seed defaults).
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return SEED_COEFFICIENTS;
+  }
+
   try {
     const supabase = createServerSupabase();
 
