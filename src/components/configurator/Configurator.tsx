@@ -22,12 +22,6 @@ const HINGE_SIDES: { value: HingeSide; label: string }[] = [
   { value: 'bottom', label: 'Underkant' },
 ];
 
-const SURFACES: { value: Surface; label: string }[] = [
-  { value: 'standard', label: 'Standardfärg (RAL 9005/9016)' },
-  { value: 'annan', label: 'Annan RAL-färg' },
-  { value: 'galv', label: 'Varmförzinkning + pulverlack' },
-];
-
 function surfaceAddOns(s: Surface): AddOnId[] {
   if (s === 'annan') return ['lackering', 'extraLack'];
   if (s === 'galv') return ['lackering', 'galvning'];
@@ -37,6 +31,7 @@ function surfaceAddOns(s: Surface): AddOnId[] {
 interface Price {
   priceInclMomsOre: number;
   priceExMomsOre: number;
+  deltas: { extraLack: number; galvning: number };
 }
 
 export default function Configurator({
@@ -52,6 +47,28 @@ export default function Configurator({
   const models = data.models;
   const firstModel = models.find((m) => m.code === initialModel) ?? models[0];
 
+  // Which priced extras exist/are active drives which options are shown — all editable
+  // in the dashboard (the `extras` table). Prices flow through /api/price.
+  const activeExtras = useMemo(() => new Set(data.extras.map((e) => e.code)), [data.extras]);
+  const extraLabel = (code: string, fallback: string) =>
+    data.extras.find((e) => e.code === code)?.label ?? fallback;
+
+  const surfaces = useMemo(() => {
+    const list: { value: Surface; label: string }[] = [{ value: 'standard', label: 'Standardfärg (RAL 9005/9016)' }];
+    if (activeExtras.has('extraLack')) list.push({ value: 'annan', label: extraLabel('extraLack', 'Annan RAL-färg') });
+    if (activeExtras.has('galvning')) list.push({ value: 'galv', label: extraLabel('galvning', 'Varmförzinkning + pulverlack') });
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeExtras, data.extras]);
+
+  const lockOptions = useMemo(() => {
+    const list: { value: LockType; label: string }[] = [];
+    if (activeExtras.has('las')) list.push({ value: 'cylinder', label: extraLabel('las', 'Cylinderlås') });
+    if (activeExtras.has('bygelHang')) list.push({ value: 'padlock', label: extraLabel('bygelHang', 'Hänglås') });
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeExtras, data.extras]);
+
   const [modelCode, setModelCode] = useState(firstModel?.code ?? 'A');
   const model = models.find((m) => m.code === modelCode) ?? firstModel;
 
@@ -62,7 +79,6 @@ export default function Configurator({
   const [openable, setOpenable] = useState(false);
   const [hingeSide, setHingeSide] = useState<HingeSide | null>(null);
   const [lockType, setLockType] = useState<LockType | null>(null);
-  const [reveal, setReveal] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [priceMode, setPriceMode] = useState<PriceMode>('private');
 
@@ -71,19 +87,14 @@ export default function Configurator({
   const [priceError, setPriceError] = useState(false);
   const [added, setAdded] = useState(false);
 
-  // Resolved priced add-ons.
   const addOns = useMemo<AddOnId[]>(() => {
     const list: AddOnId[] = [...surfaceAddOns(surface)];
-    if (openable) {
-      list.push('gangjarn');
-      if (lockType === 'cylinder') list.push('las');
-      if (lockType === 'padlock') list.push('bygelHang');
-    }
-    if (reveal) list.push('vinkelMontering');
+    if (openable && activeExtras.has('gangjarn')) list.push('gangjarn');
+    if (openable && lockType === 'cylinder') list.push('las');
+    if (openable && lockType === 'padlock') list.push('bygelHang');
     return list;
-  }, [surface, openable, lockType, reveal]);
+  }, [surface, openable, lockType, activeExtras]);
 
-  // Validation.
   const errors = useMemo(() => {
     const e: string[] = [];
     if (!model) return ['Ingen modell vald.'];
@@ -98,7 +109,6 @@ export default function Configurator({
 
   const valid = errors.length === 0;
 
-  // Live price — debounced, server-authoritative, unit price (quantity 1).
   const seq = useRef(0);
   useEffect(() => {
     if (!valid) {
@@ -116,8 +126,8 @@ export default function Configurator({
           body: JSON.stringify({ widthMm, heightMm, thicknessMm, quantity: 1, addOns }),
         });
         if (!res.ok) throw new Error('price');
-        const data = (await res.json()) as Price;
-        if (id === seq.current) setPrice(data);
+        const json = (await res.json()) as Price;
+        if (id === seq.current) setPrice(json);
       } catch {
         if (id === seq.current) setPriceError(true);
       } finally {
@@ -135,6 +145,13 @@ export default function Configurator({
   const unitEx = price?.priceExMomsOre ?? 0;
   const totalIncl = unitIncl * quantity;
   const totalEx = unitEx * quantity;
+
+  function surfaceDeltaLabel(value: Surface): string {
+    if (value === 'standard') return 'Ingår';
+    if (!price) return '';
+    const d = value === 'annan' ? price.deltas.extraLack : price.deltas.galvning;
+    return `+${formatKronor(d)}/st`;
+  }
 
   function onAdd() {
     if (!valid || !price) return;
@@ -157,12 +174,12 @@ export default function Configurator({
     setTimeout(() => setAdded(false), 2500);
   }
 
-  const fieldClass =
-    'w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
+  const fieldClass = 'w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
+  const chip = (active: boolean) =>
+    `rounded-md border px-3 py-1.5 text-sm transition-colors ${active ? 'border-primary bg-primary/10 text-white' : 'border-border hover:border-white/30 text-gray-300'}`;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-8">
-      {/* Left: configuration */}
       <div className="space-y-8">
         {/* Model */}
         <section>
@@ -193,26 +210,12 @@ export default function Configurator({
           <div className="grid grid-cols-2 gap-4">
             <label className="block">
               <span className="text-xs text-muted-foreground">Bredd (mm)</span>
-              <input
-                type="number"
-                className={fieldClass}
-                value={widthMm}
-                min={model.minWidthMm}
-                max={model.maxWidthMm}
-                onChange={(e) => setWidthMm(Number(e.target.value))}
-              />
+              <input type="number" className={fieldClass} value={widthMm} min={model.minWidthMm} max={model.maxWidthMm} onChange={(e) => setWidthMm(Number(e.target.value))} />
               <span className="text-[11px] text-muted-foreground">{model.minWidthMm}–{model.maxWidthMm} mm</span>
             </label>
             <label className="block">
               <span className="text-xs text-muted-foreground">Höjd (mm)</span>
-              <input
-                type="number"
-                className={fieldClass}
-                value={heightMm}
-                min={model.minHeightMm}
-                max={model.maxHeightMm}
-                onChange={(e) => setHeightMm(Number(e.target.value))}
-              />
+              <input type="number" className={fieldClass} value={heightMm} min={model.minHeightMm} max={model.maxHeightMm} onChange={(e) => setHeightMm(Number(e.target.value))} />
               <span className="text-[11px] text-muted-foreground">{model.minHeightMm}–{model.maxHeightMm} mm</span>
             </label>
           </div>
@@ -223,14 +226,7 @@ export default function Configurator({
           <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3">Godstjocklek</h2>
           <div className="flex flex-wrap gap-2">
             {data.thicknesses.map((t) => (
-              <button
-                key={t.thicknessMm}
-                type="button"
-                onClick={() => setThicknessMm(t.thicknessMm)}
-                className={`rounded-md border px-4 py-2 text-sm transition-colors ${
-                  t.thicknessMm === thicknessMm ? 'border-primary bg-primary/10 text-white' : 'border-border hover:border-white/30 text-gray-300'
-                }`}
-              >
+              <button key={t.thicknessMm} type="button" onClick={() => setThicknessMm(t.thicknessMm)} className={chip(t.thicknessMm === thicknessMm)}>
                 {t.thicknessMm} mm
               </button>
             ))}
@@ -240,11 +236,21 @@ export default function Configurator({
         {/* Surface */}
         <section>
           <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3">Yta &amp; färg</h2>
-          <select className={fieldClass} value={surface} onChange={(e) => setSurface(e.target.value as Surface)}>
-            {SURFACES.map((s) => (
-              <option key={s.value} value={s.value}>{s.label}</option>
+          <div className="space-y-2">
+            {surfaces.map((s) => (
+              <button
+                key={s.value}
+                type="button"
+                onClick={() => setSurface(s.value)}
+                className={`w-full flex items-center justify-between rounded-md border px-3 py-2 text-sm transition-colors ${
+                  s.value === surface ? 'border-primary bg-primary/10 text-white' : 'border-border hover:border-white/30 text-gray-300'
+                }`}
+              >
+                <span>{s.label}</span>
+                <span className="text-xs text-muted-foreground">{surfaceDeltaLabel(s.value)}</span>
+              </button>
             ))}
-          </select>
+          </div>
         </section>
 
         {/* Openable */}
@@ -260,84 +266,48 @@ export default function Configurator({
                 <span className="text-xs text-muted-foreground block mb-2">Gångjärnssida</span>
                 <div className="flex flex-wrap gap-2">
                   {HINGE_SIDES.map((h) => (
-                    <button
-                      key={h.value}
-                      type="button"
-                      onClick={() => setHingeSide(h.value)}
-                      className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
-                        h.value === hingeSide ? 'border-primary bg-primary/10 text-white' : 'border-border hover:border-white/30 text-gray-300'
-                      }`}
-                    >
-                      {h.label}
-                    </button>
+                    <button key={h.value} type="button" onClick={() => setHingeSide(h.value)} className={chip(h.value === hingeSide)}>{h.label}</button>
                   ))}
                 </div>
               </div>
-              <div>
-                <span className="text-xs text-muted-foreground block mb-2">Lås</span>
-                <div className="flex flex-wrap gap-2">
-                  {([['cylinder', 'Cylinderlås'], ['padlock', 'Hänglås']] as const).map(([v, label]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setLockType(lockType === v ? null : v)}
-                      className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
-                        v === lockType ? 'border-primary bg-primary/10 text-white' : 'border-border hover:border-white/30 text-gray-300'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+              {lockOptions.length > 0 && (
+                <div>
+                  <span className="text-xs text-muted-foreground block mb-2">Lås</span>
+                  <div className="flex flex-wrap gap-2">
+                    {lockOptions.map((l) => (
+                      <button key={l.value} type="button" onClick={() => setLockType(lockType === l.value ? null : l.value)} className={chip(l.value === lockType)}>{l.label}</button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
-        </section>
-
-        {/* Mounting */}
-        <section>
-          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3">Montering</h2>
-          <label className="flex items-center gap-2 text-sm text-gray-300">
-            <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} />
-            Smygmontering (vinkelbeslag)
-          </label>
         </section>
 
         {/* Quantity */}
         <section>
           <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3">Antal</h2>
-          <input
-            type="number"
-            min={1}
-            className={`${fieldClass} max-w-[120px]`}
-            value={quantity}
-            onChange={(e) => setQuantity(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
-          />
+          <input type="number" min={1} className={`${fieldClass} max-w-[120px]`} value={quantity} onChange={(e) => setQuantity(Math.max(1, Math.floor(Number(e.target.value) || 1)))} />
         </section>
+
+        <p className="text-xs text-muted-foreground">
+          Montering/installation erbjuds endast i Göteborgsområdet och väljs i kassan utifrån din leveransadress.
+        </p>
       </div>
 
-      {/* Right: preview + price (sticky) */}
+      {/* Right: preview + price */}
       <div className="lg:sticky lg:top-24 h-fit space-y-4">
         <GrillePreview pattern={modelCode as PreviewPattern} widthMm={widthMm} heightMm={heightMm} />
 
         <div className="rounded-lg border border-border bg-card p-5">
           <div className="inline-flex rounded-md border border-border p-0.5 mb-4">
             {([['private', 'Privat'], ['business', 'Företag']] as const).map(([v, label]) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setPriceMode(v)}
-                className={`px-3 py-1 text-xs font-medium rounded ${priceMode === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
-              >
-                {label}
-              </button>
+              <button key={v} type="button" onClick={() => setPriceMode(v)} className={`px-3 py-1 text-xs font-medium rounded ${priceMode === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>{label}</button>
             ))}
           </div>
 
           {errors.length > 0 ? (
-            <ul className="text-sm text-destructive space-y-1">
-              {errors.map((e) => (<li key={e}>• {e}</li>))}
-            </ul>
+            <ul className="text-sm text-destructive space-y-1">{errors.map((e) => (<li key={e}>• {e}</li>))}</ul>
           ) : priceError ? (
             <p className="text-sm text-destructive">Kunde inte hämta pris. Försök igen.</p>
           ) : pricing || !price ? (
@@ -346,9 +316,7 @@ export default function Configurator({
             <div>
               <div className="text-3xl font-black text-white">
                 {formatKronor(priceMode === 'private' ? totalIncl : totalEx)}
-                <span className="text-sm font-normal text-muted-foreground ml-2">
-                  {priceMode === 'private' ? 'inkl. moms' : 'exkl. moms'}
-                </span>
+                <span className="text-sm font-normal text-muted-foreground ml-2">{priceMode === 'private' ? 'inkl. moms' : 'exkl. moms'}</span>
               </div>
               <div className="text-sm text-muted-foreground mt-1">
                 {formatKronor(priceMode === 'private' ? totalEx : totalIncl)} {priceMode === 'private' ? 'exkl. moms' : 'inkl. moms'}
@@ -362,9 +330,7 @@ export default function Configurator({
             {added ? (<><Check className="w-4 h-4" /> Tillagd i varukorgen</>) : (<>Lägg i varukorg <ArrowRight className="w-4 h-4" /></>)}
           </Button>
           {added && (
-            <Button variant="outline" className="w-full mt-2" onClick={() => router.push('/varukorg')}>
-              Till varukorgen
-            </Button>
+            <Button variant="outline" className="w-full mt-2" onClick={() => router.push('/varukorg')}>Till varukorgen</Button>
           )}
         </div>
       </div>

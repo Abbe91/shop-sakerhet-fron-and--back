@@ -68,7 +68,10 @@ insert into public.settings (key, value, is_public) values
       'parentCompany','MSXTRA','manufacturingPartner','Börjessons Plåt, Rönnäng',
       'installationArea','Göteborgsområdet','deliveryArea','Hela Sverige',
       'warrantyYears',3,'deliveryWeeks',4,'bankgiro',''), true),
-  ('vat', jsonb_build_object('rate',0.25), true)
+  ('vat', jsonb_build_object('rate',0.25), true),
+  ('installation', jsonb_build_object(
+      'label','Göteborgsområdet',
+      'prefixes', jsonb_build_array('40','41','42','43','44','45','46','47')), true)
 on conflict (key) do update set value = excluded.value, is_public = excluded.is_public;
 
 -- Email templates (Swedish). Bodies are placeholders; edit in admin (Phase 6). -----

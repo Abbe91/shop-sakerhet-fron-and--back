@@ -1,53 +1,54 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- PROPOSAL — for the MAIN SITE project (sakerhetAb), for the owner to review.
--- DO NOT APPLY from the shop tooling. This file is a proposal only.
+-- FINAL PROPOSAL — for the MAIN SITE project (sakerhetAb). Apply YOURSELF.
+-- DO NOT run from the shop tooling. Reviewed against the main site code (read-only).
 --
--- Goal: let shop.sakerhetab.se import a /designa design BY ID, read-only, as anon.
+-- WHAT /designa SAVES AND HANDS OFF
+--   The submit-design-quote route inserts a public.quote_requests row and reads back
+--   its id:  quoteId = quote_requests.id  (type: uuid).
+--   The grille geometry is written to public.design_versions:
+--     design_versions.quote_id   uuid  → references quote_requests(id)
+--     design_versions.version    int   (UNIQUE per quote; admin edits add versions)
+--     design_versions.config_json jsonb  ← the geometry (GrilleConfig)
+--   Customer PII (name/email/phone) lives in quote_requests, NOT in design_versions.
+--   Today /designa does NOT expose this id to the shop — to hand off, the main site
+--   would return quoteId from the submit route and build a link such as
+--   https://shop.sakerhetab.se/offert?design=<quote_requests.id>. (Separate main-site
+--   change you control; this RPC only enables the read.)
 --
--- Current state (main site migrations):
---   * public.design_versions  — holds config_json (the GrilleConfig), pdf/dxf paths.
---     RLS enabled, NO permissive policies → service_role only; anon/authenticated denied.
---   * public.quote_requests   — holds design_config (sibling copy). anon has INSERT only;
---     SELECT is revoked. So anon cannot read either table today.
---
--- The shop needs ONLY the configuration JSON for a given design id (to rebuild the
--- cart/quote). The PDF/DXF live in the private 'design-files' bucket and are NOT needed
--- for import (they'd require signed URLs anyway).
---
--- RECOMMENDED: a SECURITY DEFINER function that exposes exactly one column, by
--- unguessable uuid (a capability-URL pattern) — safer than a table-wide RLS policy
--- because it cannot be used to enumerate or read anything else.
+-- THE RPC — meets every requirement:
+--   • returns a SINGLE design by uuid only (latest version); no listing/enumeration
+--   • SECURITY DEFINER with a fixed, empty search_path (all objects fully-qualified)
+--   • returns ONLY geometry (design_versions.config_json) — no name/email/phone
+--   • callable by anon
 -- ─────────────────────────────────────────────────────────────────────────────
 
--- Option A (recommended): read-by-id RPC, anon-executable, returns only config_json.
-create or replace function public.get_design_for_import(p_design_id uuid)
+create or replace function public.get_design_geometry(p_quote_id uuid)
 returns jsonb
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
-  select config_json
-  from public.design_versions
-  where id = p_design_id
+  select dv.config_json
+  from public.design_versions dv
+  where dv.quote_id = p_quote_id
+  order by dv.version desc
   limit 1;
 $$;
 
-revoke all on function public.get_design_for_import(uuid) from public;
-grant execute on function public.get_design_for_import(uuid) to anon, authenticated;
+-- Least privilege: only anon/authenticated may execute; nobody may do anything else.
+revoke all on function public.get_design_geometry(uuid) from public;
+grant execute on function public.get_design_geometry(uuid) to anon, authenticated;
 
--- The shop would call this via the main-site anon client:
---   supabase.rpc('get_design_for_import', { p_design_id: <uuid> })
-
--- ─────────────────────────────────────────────────────────────────────────────
--- Option B (alternative): a narrow RLS SELECT policy on design_versions for anon.
--- Allows reading a full row by id. Broader surface than Option A (exposes pdf/dxf
--- paths too), so Option A is preferred.
+-- The shop calls it via the MAIN-SITE anon client (read-only):
+--   const { data } = await mainSite.rpc('get_design_geometry', { p_quote_id: <uuid> });
+--   // data === the GrilleConfig geometry (jsonb), or null if the id is unknown.
 --
--- create policy "anon read design by id" on public.design_versions
---   for select to anon using (true);  -- relies on id being an unguessable uuid
--- ─────────────────────────────────────────────────────────────────────────────
-
--- NOTE on the identifier: the shop handoff must pass the design_versions.id (uuid).
--- If instead the handoff carries the quote_requests.id, change the function to read
--- from quote_requests.design_config by that id. Confirm which id /designa will hand off.
+-- Security notes:
+--   • The uuid is unguessable (capability pattern); the function cannot list or enumerate.
+--   • config_json contains only the grille design (sizing, pattern, finish, mounting),
+--     never contact details — those stay in quote_requests, which remains anon-denied.
+--   • STABLE + SECURITY DEFINER + empty search_path + fully-qualified public.design_versions.
+--
+-- ALTERNATIVE: if you prefer to key on a specific design_versions.id instead of the
+-- quote id, change the predicate to `where dv.id = p_design_version_id` (drop ORDER/LIMIT).
