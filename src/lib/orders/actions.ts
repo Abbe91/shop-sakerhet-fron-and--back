@@ -1,0 +1,158 @@
+'use server';
+
+import { headers } from 'next/headers';
+import { z } from 'zod';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { getEmailProvider, renderTemplate } from '@/lib/integrations/email';
+import { checkoutSchema, checkoutItemSchema } from './checkoutSchema';
+import { computeCheckout } from './compute.server';
+import type { CheckoutPreview, CreateOrderResult } from './actionTypes';
+
+function clientIp(): string {
+  const h = headers();
+  const fwd = h.get('x-forwarded-for');
+  return (fwd ? fwd.split(',')[0] : h.get('x-real-ip'))?.trim() || 'unknown';
+}
+
+const previewSchema = z.object({
+  items: z.array(checkoutItemSchema).default([]),
+  postcode: z.string().trim().default(''),
+  wantsInstallation: z.boolean().default(false),
+});
+
+/** Server-side checkout preview — authoritative totals, shipping and installation availability. */
+export async function previewCheckout(input: unknown): Promise<CheckoutPreview | null> {
+  const parsed = previewSchema.safeParse(input);
+  if (!parsed.success || parsed.data.items.length === 0) return null;
+
+  const c = await computeCheckout(parsed.data.items, parsed.data.postcode, parsed.data.wantsInstallation);
+  return {
+    itemCount: parsed.data.items.reduce((s, i) => s + i.quantity, 0),
+    subtotalOre: c.totals.subtotalOre,
+    shippingOre: c.totals.shippingOre,
+    installationOre: c.totals.installationOre,
+    vatOre: c.totals.vatOre,
+    totalOre: c.totals.totalOre,
+    shippingInclOre: c.shippingInclOre,
+    shippingMethod: c.shippingMethod,
+    shippable: c.shippable,
+    installationAvailable: c.installationAvailable,
+    installationArea: c.installationArea,
+    installationPriceOre: c.installationPriceOre,
+  };
+}
+
+/** Place an order. Recomputes all prices server-side; never trusts client amounts. */
+export async function createOrder(input: unknown): Promise<CreateOrderResult> {
+  const parsed = checkoutSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Ogiltig beställning' };
+  }
+  if (!(await checkRateLimit(`checkout:${clientIp()}`, 10, 3600))) {
+    return { ok: false, error: 'För många försök. Försök igen senare.' };
+  }
+  if (!supabaseAdmin) return { ok: false, error: 'Tjänsten är inte tillgänglig just nu.' };
+
+  const d = parsed.data;
+  const c = await computeCheckout(d.items, d.deliveryAddress.postcode, d.wantsInstallation);
+  if (!c.shippable) {
+    return { ok: false, error: 'Vi kunde inte beräkna frakt till den adressen. Kontakta oss.' };
+  }
+
+  // Guest customer (accounts can later claim by email).
+  const { data: customer } = await supabaseAdmin
+    .from('customers')
+    .insert({
+      type: d.customerType,
+      full_name: d.name,
+      email: d.email,
+      phone: d.phone,
+      company_name: d.companyName,
+      org_number: d.orgNumber,
+    })
+    .select('id')
+    .single();
+
+  const customerSnapshot = {
+    name: d.name,
+    email: d.email,
+    phone: d.phone,
+    type: d.customerType,
+    company_name: d.companyName,
+    org_number: d.orgNumber,
+  };
+
+  const { data: order, error: orderErr } = await supabaseAdmin
+    .from('orders')
+    .insert({
+      customer_id: (customer as { id: string } | null)?.id ?? null,
+      type: d.customerType,
+      status: 'placed',
+      customer_snapshot: customerSnapshot,
+      delivery_address: d.deliveryAddress,
+      invoice_address: d.deliveryAddress,
+      subtotal_ore: c.totals.subtotalOre,
+      shipping_ore: c.totals.shippingOre,
+      installation_ore: c.totals.installationOre,
+      installation_opted: c.installationInclOre > 0,
+      shipping_method: c.shippingMethod ?? '',
+      vat_ore: c.totals.vatOre,
+      total_ore: c.totals.totalOre,
+      terms_accepted: true,
+      angerratt_ack: true,
+      reference: d.reference,
+      placed_at: new Date().toISOString(),
+    })
+    .select('id, order_number')
+    .single();
+
+  if (orderErr || !order) return { ok: false, error: 'Kunde inte lägga ordern. Försök igen.' };
+  const o = order as { id: string; order_number: string };
+
+  await supabaseAdmin.from('order_items').insert(
+    c.lines.map((l) => ({
+      order_id: o.id,
+      model_code: l.item.modelCode,
+      config: {
+        widthMm: l.item.widthMm,
+        heightMm: l.item.heightMm,
+        thicknessMm: l.item.thicknessMm,
+        openable: l.item.openable,
+        hingeSide: l.item.hingeSide,
+        lockType: l.item.lockType,
+        addOns: l.item.addOns,
+        quantity: l.item.quantity,
+      },
+      quantity: l.item.quantity,
+      unit_incl_moms_ore: l.unitInclOre,
+      unit_ex_moms_ore: l.unitExOre,
+      vat_rate: c.vatRate,
+      line_total_ore: l.lineTotalOre,
+    })),
+  );
+
+  await supabaseAdmin.from('order_events').insert({
+    order_id: o.id,
+    from_status: null,
+    to_status: 'placed',
+    actor: { kind: 'customer' },
+    note: 'Order lagd via webbshoppen',
+  });
+
+  // Emails (best-effort).
+  try {
+    const email = getEmailProvider();
+    const tpl = await renderTemplate('order_received', { name: d.name, order_number: o.order_number });
+    if (tpl) await email.send({ to: d.email, subject: tpl.subject, text: tpl.text });
+    const adminTo = process.env.ADMIN_NOTIFY_EMAIL;
+    if (adminTo) {
+      const adminTpl = await renderTemplate('admin_new_order', { order_number: o.order_number });
+      if (adminTpl) await email.send({ to: adminTo, subject: adminTpl.subject, text: adminTpl.text });
+    }
+  } catch {
+    /* email failure must not fail the order */
+  }
+
+  return { ok: true, orderNumber: o.order_number };
+}

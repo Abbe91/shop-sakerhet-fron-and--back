@@ -141,6 +141,16 @@ const cmd = process.argv[2] ?? 'all';
 const env = loadEnv();
 const run = await makeRunner(env);
 
+if (cmd === 'file') {
+  const path = process.argv[3];
+  if (!path) throw new Error('Usage: apply-db.mjs file <path-to.sql>');
+  process.stdout.write(`  applying ${path} … `);
+  await run(readFileSync(join(ROOT, path), 'utf8'));
+  console.log('ok');
+  console.log('\nDone.');
+  process.exit(0);
+}
+
 if (cmd === 'migrate' || cmd === 'all') {
   console.log('Applying migrations…');
   await migrate(run);
