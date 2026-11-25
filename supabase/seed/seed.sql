@@ -88,7 +88,10 @@ insert into public.email_templates (key, subject, body) values
   ('delivered',        'Din order har levererats',             'Hej {{name}}, din order {{order_number}} har levererats.'),
   ('quote_sent',       'Din offert från Säkerhetab',           'Hej {{name}}, här är din offert {{quote_number}}.'),
   ('admin_new_order',  'Ny order: {{order_number}}',           'En ny order {{order_number}} har lagts.'),
-  ('admin_new_quote',  'Ny offertförfrågan: {{quote_number}}', 'En ny offertförfrågan {{quote_number}} har inkommit.')
+  ('admin_new_quote',  'Ny offertförfrågan: {{quote_number}}', 'En ny offertförfrågan {{quote_number}} har inkommit.'),
+  ('consultation_received', 'Tack – vi kontaktar dig',          'Hej {{name}}, vi har tagit emot din förfrågan {{quote_number}} och kontaktar dig inom kort.'),
+  ('admin_new_consultation', 'Ny rådgivning: {{quote_number}}', 'En ny rådgivningsförfrågan {{quote_number}} har inkommit.'),
+  ('consultation_confirm', 'Bekräfta din specifikation',       'Hej {{name}}, bekräfta din specifikation för {{quote_number}} via länken: {{confirm_url}}')
 on conflict (key) do nothing;
 
 -- Content pages ----------------------------------------------------------------

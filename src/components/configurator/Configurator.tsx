@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, Loader2, ArrowRight, ArrowLeft, ChevronDown, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import GrillePreview from '@/components/configurator/GrillePreview';
 import { useCart } from '@/components/cart/CartProvider';
 import { formatKronor } from '@/lib/money';
+import { writeConsultHandoff } from '@/lib/consultations/handoff';
 import { resolveAddOns, validateSelection, type ConfiguratorSelection, type Edge } from '@/lib/configurator/rules';
 import type { PreviewPattern } from '@/lib/configurator/preview';
 import type { ConfiguratorData } from '@/lib/models/types';
@@ -122,6 +122,34 @@ export default function Configurator({ data, initialModel }: { data: Configurato
     });
     setAdded(true);
     setTimeout(() => setAdded(false), 3000);
+  }
+
+  function onConsult() {
+    const surfaceDef = catalog.surfaces.find((s) => s.id === sel.surface);
+    writeConsultHandoff({
+      modelCode: model.code,
+      modelName: model.name,
+      widthMm: sel.widthMm,
+      heightMm: sel.heightMm,
+      thicknessMm: sel.thicknessMm,
+      quantity: sel.quantity,
+      openable: sel.func === 'hinged',
+      hingeSide: sel.func === 'hinged' ? sel.hingeSide : null,
+      openingDirection: sel.func === 'hinged' ? sel.openingDirection : null,
+      lockType: sel.func === 'hinged' && sel.lock !== 'none' ? (sel.lock as 'cylinder' | 'padlock') : null,
+      mounting: sel.mounting,
+      vinkeljarn: sel.mounting === 'angled' ? sel.vinkeljarn : [],
+      placement: sel.placement,
+      wallMaterial: sel.wallMaterial,
+      screwHoleMm: sel.screwHoleMm,
+      surface: sel.surface,
+      ralCode: sel.surface === 'valfri' ? sel.ralCode : (surfaceDef?.ralCode ?? null),
+      extraRustProtection: sel.extraRustProtection && sel.surface !== 'galvaniserat',
+      addOns,
+      unitInclMomsOre: price?.priceInclMomsOre ?? 0,
+      unitExMomsOre: price?.priceExMomsOre ?? 0,
+    });
+    router.push('/radgivning');
   }
 
   const chip = (active: boolean) =>
@@ -391,10 +419,10 @@ export default function Configurator({ data, initialModel }: { data: Configurato
           )}
         </div>
 
-        {/* Unsure? consultation (full flow built in the consultation checkpoint) */}
-        <Link href={`/offert?modell=${model.code}`} className="flex items-center justify-center gap-2 w-full rounded-md border border-border py-2.5 text-sm text-gray-300 hover:border-white/30 transition-colors">
+        {/* Unsure? → consultation (no payment; we contact you) */}
+        <button type="button" onClick={onConsult} className="flex items-center justify-center gap-2 w-full rounded-md border border-border py-2.5 text-sm text-gray-300 hover:border-white/30 transition-colors">
           <HelpCircle className="w-4 h-4" /> Osäker? Skicka din konfiguration
-        </Link>
+        </button>
       </aside>
     </div>
   );
