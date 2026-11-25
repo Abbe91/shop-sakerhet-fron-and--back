@@ -23,8 +23,8 @@ export async function loadCoefficients(): Promise<PriceCoefficients> {
     const supabase = createServerSupabase();
 
     const [thickness, extras, settings] = await Promise.all([
-      supabase.from('thickness_prices').select('thickness_mm, cost_per_m2_ore').eq('active', true),
-      supabase.from('extras').select('code, cost_ore').eq('active', true),
+      supabase.from('thickness_prices').select('thickness_mm, cost_per_m2_ore').eq('is_active', true),
+      supabase.from('extras').select('code, cost_ore').eq('is_active', true),
       supabase.from('price_settings').select('tb, vat_rate, round_to_ore').limit(1).maybeSingle(),
     ]);
 
