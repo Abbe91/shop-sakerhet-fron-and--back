@@ -3,12 +3,12 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 /**
- * Convert a confirmed consultation into an order (admin action, Phase 6 UI). Requires the
- * customer to have confirmed the final spec via the secure link (spec_confirmed_at). The
- * order starts in awaiting_payment (manual payment request / payment link handled by admin).
- * Returns the new order number, or an error.
+ * Convert a quote or confirmed consultation into an order (admin action). Consultations
+ * require the customer to have confirmed the final spec via the secure link
+ * (spec_confirmed_at). The order starts in awaiting_payment (manual payment request /
+ * payment link handled by admin). Returns the new order number, or an error.
  */
-export async function convertConsultationToOrder(quoteId: string): Promise<{ ok: true; orderNumber: string } | { ok: false; error: string }> {
+export async function convertQuoteToOrder(quoteId: string): Promise<{ ok: true; orderNumber: string } | { ok: false; error: string }> {
   if (!supabaseAdmin) return { ok: false, error: 'Tjänsten är inte tillgänglig.' };
 
   const { data: quote } = await supabaseAdmin
@@ -20,9 +20,10 @@ export async function convertConsultationToOrder(quoteId: string): Promise<{ ok:
     id: string; status: string; kind: string; name: string; email: string; phone: string;
     price_incl_moms_ore: number | null; price_ex_moms_ore: number | null; spec_confirmed_at: string | null; converted_order_id: string | null;
   } | null;
-  if (!q || q.kind !== 'consultation') return { ok: false, error: 'Rådgivningen hittades inte.' };
+  if (!q) return { ok: false, error: 'Förfrågan hittades inte.' };
   if (q.converted_order_id) return { ok: false, error: 'Redan konverterad till order.' };
-  if (!q.spec_confirmed_at) return { ok: false, error: 'Kunden har inte bekräftat specifikationen.' };
+  if (q.kind === 'consultation' && !q.spec_confirmed_at) return { ok: false, error: 'Kunden har inte bekräftat specifikationen.' };
+  if (!q.price_incl_moms_ore) return { ok: false, error: 'Sätt ett pris innan du konverterar.' };
 
   const { data: item } = await supabaseAdmin.from('quote_items').select('model_code, config, quantity').eq('quote_id', q.id).limit(1).maybeSingle();
   const it = item as { model_code: string; config: Record<string, unknown>; quantity: number } | null;
