@@ -1,0 +1,135 @@
+import 'server-only';
+
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import type { OrderStatus } from '@/lib/orders/stateMachine';
+
+const PAID_STATUSES: OrderStatus[] = ['paid', 'in_production', 'ready_to_ship', 'shipped', 'delivered', 'completed'];
+const ACTION_STATUSES: OrderStatus[] = ['awaiting_payment', 'in_production', 'ready_to_ship'];
+
+export interface OverviewStats {
+  revenueOre: number;
+  orderCount: number;
+  byStatus: Record<string, number>;
+  needsAction: number;
+  openQuotes: number;
+  openConsultations: number;
+}
+
+export async function getOverviewStats(): Promise<OverviewStats> {
+  const empty: OverviewStats = { revenueOre: 0, orderCount: 0, byStatus: {}, needsAction: 0, openQuotes: 0, openConsultations: 0 };
+  if (!supabaseAdmin) return empty;
+
+  const { data: orders } = await supabaseAdmin.from('orders').select('status, total_ore');
+  const rows = (orders ?? []) as { status: OrderStatus; total_ore: number }[];
+
+  const byStatus: Record<string, number> = {};
+  let revenueOre = 0;
+  let needsAction = 0;
+  for (const o of rows) {
+    byStatus[o.status] = (byStatus[o.status] ?? 0) + 1;
+    if (PAID_STATUSES.includes(o.status)) revenueOre += o.total_ore;
+    if (ACTION_STATUSES.includes(o.status)) needsAction += 1;
+  }
+
+  const [{ count: openQuotes }, { count: openConsultations }] = await Promise.all([
+    supabaseAdmin.from('quotes').select('id', { count: 'exact', head: true }).eq('kind', 'quote').eq('status', 'new'),
+    supabaseAdmin.from('quotes').select('id', { count: 'exact', head: true }).eq('kind', 'consultation').in('status', ['new', 'contacted']),
+  ]);
+
+  return { revenueOre, orderCount: rows.length, byStatus, needsAction, openQuotes: openQuotes ?? 0, openConsultations: openConsultations ?? 0 };
+}
+
+export interface AdminOrderSummary {
+  orderNumber: string;
+  status: OrderStatus;
+  type: string;
+  customerName: string;
+  totalOre: number;
+  placedAt: string | null;
+}
+
+export async function listOrders(opts: { status?: string; q?: string } = {}): Promise<AdminOrderSummary[]> {
+  if (!supabaseAdmin) return [];
+  let query = supabaseAdmin
+    .from('orders')
+    .select('order_number, status, type, customer_snapshot, total_ore, placed_at, created_at')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (opts.status && opts.status !== 'all') query = query.eq('status', opts.status);
+  if (opts.q) query = query.or(`order_number.ilike.%${opts.q}%,customer_snapshot->>email.ilike.%${opts.q}%`);
+
+  const { data } = await query;
+  return ((data ?? []) as { order_number: string; status: OrderStatus; type: string; customer_snapshot: { name?: string }; total_ore: number; placed_at: string | null }[]).map((o) => ({
+    orderNumber: o.order_number,
+    status: o.status,
+    type: o.type,
+    customerName: o.customer_snapshot?.name ?? '',
+    totalOre: o.total_ore,
+    placedAt: o.placed_at,
+  }));
+}
+
+export interface AdminOrderDetail {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  type: string;
+  customer: { name?: string; email?: string; phone?: string; company_name?: string; org_number?: string };
+  deliveryAddress: Record<string, unknown>;
+  subtotalOre: number;
+  shippingOre: number;
+  installationOre: number;
+  vatOre: number;
+  totalOre: number;
+  adminNotes: string;
+  reference: string;
+  specConfirmedAt: string | null;
+  placedAt: string | null;
+  items: { modelCode: string; config: Record<string, unknown>; quantity: number; unitInclMomsOre: number; lineTotalOre: number }[];
+  events: { fromStatus: string | null; toStatus: OrderStatus; actor: Record<string, unknown>; note: string; createdAt: string }[];
+  payments: { provider: string; status: string; amountOre: number; createdAt: string }[];
+}
+
+export async function getAdminOrderDetail(orderNumber: string): Promise<AdminOrderDetail | null> {
+  if (!supabaseAdmin) return null;
+  const { data: order } = await supabaseAdmin
+    .from('orders')
+    .select('id, order_number, status, type, customer_snapshot, delivery_address, subtotal_ore, shipping_ore, installation_ore, vat_ore, total_ore, admin_notes, reference, spec_confirmed_at, placed_at')
+    .eq('order_number', orderNumber)
+    .maybeSingle();
+  if (!order) return null;
+  const o = order as Record<string, unknown> & { id: string };
+
+  const [{ data: items }, { data: events }, { data: payments }] = await Promise.all([
+    supabaseAdmin.from('order_items').select('model_code, config, quantity, unit_incl_moms_ore, line_total_ore').eq('order_id', o.id),
+    supabaseAdmin.from('order_events').select('from_status, to_status, actor, note, created_at').eq('order_id', o.id).order('created_at'),
+    supabaseAdmin.from('payments').select('provider, status, amount_ore, created_at').eq('order_id', o.id).order('created_at'),
+  ]);
+
+  return {
+    id: o.id,
+    orderNumber: o.order_number as string,
+    status: o.status as OrderStatus,
+    type: o.type as string,
+    customer: (o.customer_snapshot as AdminOrderDetail['customer']) ?? {},
+    deliveryAddress: (o.delivery_address as Record<string, unknown>) ?? {},
+    subtotalOre: o.subtotal_ore as number,
+    shippingOre: o.shipping_ore as number,
+    installationOre: o.installation_ore as number,
+    vatOre: o.vat_ore as number,
+    totalOre: o.total_ore as number,
+    adminNotes: (o.admin_notes as string) ?? '',
+    reference: (o.reference as string) ?? '',
+    specConfirmedAt: (o.spec_confirmed_at as string | null) ?? null,
+    placedAt: (o.placed_at as string | null) ?? null,
+    items: ((items ?? []) as { model_code: string; config: Record<string, unknown>; quantity: number; unit_incl_moms_ore: number; line_total_ore: number }[]).map((i) => ({
+      modelCode: i.model_code, config: i.config, quantity: i.quantity, unitInclMomsOre: i.unit_incl_moms_ore, lineTotalOre: i.line_total_ore,
+    })),
+    events: ((events ?? []) as { from_status: string | null; to_status: OrderStatus; actor: Record<string, unknown>; note: string; created_at: string }[]).map((e) => ({
+      fromStatus: e.from_status, toStatus: e.to_status, actor: e.actor, note: e.note, createdAt: e.created_at,
+    })),
+    payments: ((payments ?? []) as { provider: string; status: string; amount_ore: number; created_at: string }[]).map((p) => ({
+      provider: p.provider, status: p.status, amountOre: p.amount_ore, createdAt: p.created_at,
+    })),
+  };
+}
