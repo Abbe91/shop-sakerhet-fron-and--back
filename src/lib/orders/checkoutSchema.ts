@@ -35,6 +35,10 @@ export const checkoutSchema = z
     reference: z.string().trim().max(120).default(''),
     deliveryAddress: addressSchema,
     wantsInstallation: z.boolean().default(false),
+    paymentMethod: z.enum(['online', 'invoice']).default('online'),
+    specConfirmed: z.literal(true, {
+      errorMap: () => ({ message: 'Du måste bekräfta att du kontrollerat måtten och godkänner specifikationen' }),
+    }),
     termsAccepted: z.literal(true, { errorMap: () => ({ message: 'Du måste acceptera köpvillkoren' }) }),
     angerrattAck: z.literal(true, {
       errorMap: () => ({ message: 'Du måste bekräfta att ångerrätten inte gäller måttbeställda varor' }),

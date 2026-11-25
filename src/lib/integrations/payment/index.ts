@@ -3,9 +3,16 @@ import 'server-only';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { createManualProvider } from './manual';
 import { invoiceProvider } from './invoice';
+import { stripeProvider, stripeConfigured, refundStripePayment } from './stripe';
 import type { PaymentProvider } from './types';
 
 export type { PaymentProvider, PaymentInit, PaymentInitResult } from './types';
+export { stripeProvider, stripeConfigured, refundStripePayment };
+
+/** The online payment provider (Stripe). Swappable for Swish Handel / another PSP later. */
+export function getOnlineProvider(): PaymentProvider {
+  return stripeProvider;
+}
 
 async function getBankgiro(): Promise<string> {
   try {

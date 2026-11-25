@@ -5,6 +5,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getModelBySlug } from '@/lib/models/queries';
 import { modelSvg } from '@/lib/models/modelSvgs';
+import { company } from '@/lib/config/company';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,14 +46,25 @@ export default async function ModelPage({ params }: { params: { slug: string } }
             <li className="flex items-center gap-2"><Check className="w-4 h-4 text-primary" /> 3 års garanti · tillverkat i Sverige</li>
           </ul>
 
-          <Button asChild size="lg">
-            <Link href={configurable ? `/konfigurator?modell=${model.code}` : `/offert?modell=${model.code}`}>
-              {configurable ? 'Konfigurera & se pris' : 'Begär offert'}
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </Button>
+          {configurable ? (
+            <Button asChild size="lg">
+              <Link href={`/konfigurator?modell=${model.code}`}>
+                Konfigurera &amp; se pris
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </Button>
+          ) : (
+            <Button asChild size="lg" variant="outline">
+              <a href={model.code === 'K' ? company.designerUrl : company.mainSiteUrl} target="_blank" rel="noopener noreferrer">
+                {model.code === 'K' ? 'Designa på sakerhetab.se' : 'Begär offert på sakerhetab.se'}
+                <ArrowRight className="w-4 h-4" />
+              </a>
+            </Button>
+          )}
           {!configurable && (
-            <p className="text-xs text-muted-foreground mt-3">Modell {model.code} prissätts enligt offert.</p>
+            <p className="text-xs text-muted-foreground mt-3">
+              Modell {model.code} hanteras på huvudsajten sakerhetab.se (pris enligt offert).
+            </p>
           )}
         </div>
       </div>

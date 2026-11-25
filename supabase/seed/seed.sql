@@ -39,7 +39,8 @@ insert into public.models (code, name, slug, short_desc, is_welded, requires_quo
   ('A', 'Modell A – Rutor',             'modell-a-rutor',            'Kvadratiska hål, skuret ur en stålplåt.',   false, false, 10),
   ('B', 'Modell B – Liggande',          'modell-b-liggande',         'Liggande rektanglar, skuret ur en stålplåt.', false, false, 20),
   ('C', 'Modell C – Stående',           'modell-c-staende',          'Stående rektanglar, skuret ur en stålplåt.', false, false, 30),
-  ('D', 'Modell D – Runtnät fyrkant',   'modell-d-runtnat-fyrkant',  'Rutnät, skuret ur en stålplåt.',             false, false, 40),
+  ('E', 'Modell E – Horisontella ribbor','modell-e-horisontella-ribbor','Breda horisontella slitsar – rent och modernt.', false, false, 35),
+  ('F', 'Modell F – Vertikala ribbor',   'modell-f-vertikala-ribbor', 'Höga vertikala slitsar – klassisk känsla.',   false, false, 36),
   ('K', 'Modell K – Egendesignat galler','modell-k-egendesignat',    'Rita ditt eget galler. Pris enligt offert.', false, true,  50),
   ('S', 'Modell S – Smidesgaller',      'modell-s-smidesgaller',     'Smitt galler – den enda svetsade modellen. Pris enligt offert.', true, true, 60)
 on conflict (code) do update
@@ -49,7 +50,7 @@ on conflict (code) do update
 -- Per-model options for the configurable models (A–D).
 insert into public.model_options (model_code, kind, value, extra_code, sort_order)
 select m.code, o.kind, o.value, o.extra_code, o.sort_order
-from (values ('A'),('B'),('C'),('D')) as m(code)
+from (values ('A'),('B'),('C'),('E'),('F')) as m(code)
 cross join (values
   ('hinge_side','top','gangjarn',1),
   ('hinge_side','bottom','gangjarn',2),

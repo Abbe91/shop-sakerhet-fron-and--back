@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getModels } from '@/lib/models/queries';
 import { modelSvg } from '@/lib/models/modelSvgs';
+import { company } from '@/lib/config/company';
 
 export const metadata: Metadata = {
   title: 'Modeller',
@@ -36,12 +37,21 @@ export default async function ModellerPage() {
                 <Link href={`/modeller/${m.slug}`} className="hover:text-primary transition-colors">{m.name}</Link>
               </h2>
               <p className="text-sm text-muted-foreground leading-relaxed mb-4 flex-1">{m.shortDesc}</p>
-              <Button asChild variant={m.requiresQuote ? 'outline' : 'default'} size="sm">
-                <Link href={m.requiresQuote ? `/offert?modell=${m.code}` : `/konfigurator?modell=${m.code}`}>
-                  {m.requiresQuote ? 'Begär offert' : 'Konfigurera'}
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </Button>
+              {m.requiresQuote ? (
+                <Button asChild variant="outline" size="sm">
+                  <a href={m.code === 'K' ? company.designerUrl : company.mainSiteUrl} target="_blank" rel="noopener noreferrer">
+                    {m.code === 'K' ? 'Designa på sakerhetab.se' : 'Offert på sakerhetab.se'}
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </Button>
+              ) : (
+                <Button asChild size="sm">
+                  <Link href={`/konfigurator?modell=${m.code}`}>
+                    Konfigurera
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </Button>
+              )}
             </div>
           </div>
         ))}

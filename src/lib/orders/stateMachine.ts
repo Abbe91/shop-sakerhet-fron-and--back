@@ -44,7 +44,9 @@ export const TERMINAL_STATUSES: readonly OrderStatus[] = ['completed', 'cancelle
  */
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   draft: ['placed', 'cancelled'],
-  placed: ['drawing_in_progress', 'on_hold', 'cancelled'],
+  // Standard direct-purchase flow goes straight to payment. The drawing-approval path
+  // (drawing_in_progress) is retained for consultation conversions / legacy only.
+  placed: ['awaiting_payment', 'drawing_in_progress', 'on_hold', 'cancelled'],
   drawing_in_progress: ['awaiting_customer_approval', 'on_hold', 'cancelled'],
   // Customer approves, or requests changes (back to drawing).
   awaiting_customer_approval: ['approved', 'drawing_in_progress', 'on_hold', 'cancelled'],

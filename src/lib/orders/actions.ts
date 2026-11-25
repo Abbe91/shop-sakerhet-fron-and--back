@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { getEmailProvider, renderTemplate } from '@/lib/integrations/email';
+import { getOnlineProvider, getPaymentProviderFor, stripeConfigured } from '@/lib/integrations/payment';
 import { checkoutSchema, checkoutItemSchema } from './checkoutSchema';
 import { computeCheckout } from './compute.server';
 import type { CheckoutPreview, CreateOrderResult } from './actionTypes';
@@ -83,6 +84,7 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
     org_number: d.orgNumber,
   };
 
+  const now = new Date().toISOString();
   const { data: order, error: orderErr } = await supabaseAdmin
     .from('orders')
     .insert({
@@ -101,8 +103,11 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
       total_ore: c.totals.totalOre,
       terms_accepted: true,
       angerratt_ack: true,
+      // Proof the customer checked the measurements and approved the spec (no drawing wait).
+      spec_confirmed_at: now,
+      spec_confirmed_ip: clientIp(),
       reference: d.reference,
-      placed_at: new Date().toISOString(),
+      placed_at: now,
     })
     .select('id, order_number')
     .single();
@@ -132,15 +137,13 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
     })),
   );
 
-  await supabaseAdmin.from('order_events').insert({
-    order_id: o.id,
-    from_status: null,
-    to_status: 'placed',
-    actor: { kind: 'customer' },
-    note: 'Order lagd via webbshoppen',
-  });
+  await supabaseAdmin.from('order_events').insert([
+    { order_id: o.id, from_status: null, to_status: 'placed', actor: { kind: 'customer' }, note: 'Order lagd via webbshoppen (spec godkänd)' },
+    { order_id: o.id, from_status: 'placed', to_status: 'awaiting_payment', actor: { kind: 'system' }, note: 'Väntar på betalning' },
+  ]);
+  await supabaseAdmin.from('orders').update({ status: 'awaiting_payment' }).eq('id', o.id);
 
-  // Emails (best-effort).
+  // Order-received + admin emails (best-effort).
   try {
     const email = getEmailProvider();
     const tpl = await renderTemplate('order_received', { name: d.name, order_number: o.order_number });
@@ -154,5 +157,24 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
     /* email failure must not fail the order */
   }
 
-  return { ok: true, orderNumber: o.order_number };
+  // Payment init. Order is marked paid ONLY by the Stripe webhook, never here.
+  const init = { amountOre: c.totals.totalOre, orderNumber: o.order_number, customerEmail: d.email };
+  try {
+    if (d.paymentMethod === 'invoice' && d.customerType === 'business') {
+      const provider = await getPaymentProviderFor('business');
+      const r = await provider.createPayment(o.id, init);
+      return { ok: true, orderNumber: o.order_number, instructions: r.instructions };
+    }
+    if (stripeConfigured()) {
+      const r = await getOnlineProvider().createPayment(o.id, init);
+      return { ok: true, orderNumber: o.order_number, redirectUrl: r.redirectUrl };
+    }
+    // No Stripe keys yet (dev) → manual bank-transfer instructions so the flow still completes.
+    const provider = await getPaymentProviderFor('private');
+    const r = await provider.createPayment(o.id, init);
+    return { ok: true, orderNumber: o.order_number, instructions: r.instructions };
+  } catch {
+    // Order exists in awaiting_payment; customer can retry payment from the order page.
+    return { ok: true, orderNumber: o.order_number };
+  }
 }

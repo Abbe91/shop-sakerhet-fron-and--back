@@ -89,16 +89,22 @@ export default function CheckoutForm() {
         country: 'SE',
       },
       wantsInstallation,
+      paymentMethod: 'online',
+      specConfirmed: fd.get('specConfirmed') === 'on',
       termsAccepted: fd.get('terms') === 'on',
       angerrattAck: fd.get('angerratt') === 'on',
       items: checkoutItems,
     });
-    setSubmitting(false);
     if (res.ok) {
       const email = String(fd.get('email') ?? '');
       clear();
+      if (res.redirectUrl) {
+        window.location.href = res.redirectUrl; // → Stripe Checkout (paid confirmed via webhook)
+        return;
+      }
       router.push(`/order/${res.orderNumber}?email=${encodeURIComponent(email)}`);
     } else {
+      setSubmitting(false);
       setError(res.error);
     }
   }
@@ -154,9 +160,27 @@ export default function CheckoutForm() {
           </section>
         )}
 
+        {/* Spec summary — what the customer confirms */}
+        <section>
+          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3">Specifikation</h2>
+          <ul className="space-y-2">
+            {items.map((i) => (
+              <li key={i.id} className="rounded-md border border-border bg-card px-3 py-2 text-sm text-gray-300">
+                <span className="text-white font-medium">{i.modelName}</span> · {i.widthMm}×{i.heightMm} mm · {i.thicknessMm} mm
+                {i.openable ? ` · öppningsbart${i.hingeSide ? ` (${i.hingeSide})` : ''}` : ' · fast'}
+                {i.lockType ? ` · ${i.lockType === 'cylinder' ? 'cylinderlås' : 'hänglås'}` : ''} · {i.quantity} st
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {/* Terms */}
         <section className="space-y-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Villkor</h2>
+          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Bekräfta &amp; villkor</h2>
+          <label className="flex items-start gap-2 text-sm text-gray-300">
+            <input type="checkbox" name="specConfirmed" className="mt-1" required />
+            <span>Jag har kontrollerat måtten och godkänner att gallret tillverkas enligt specifikationen ovan.</span>
+          </label>
           <label className="flex items-start gap-2 text-sm text-gray-300">
             <input type="checkbox" name="terms" className="mt-1" required />
             <span>Jag accepterar <Link href="/kopvillkor" className="text-primary hover:underline">köpvillkoren</Link> och <Link href="/integritetspolicy" className="text-primary hover:underline">integritetspolicyn</Link>.</span>
@@ -184,10 +208,10 @@ export default function CheckoutForm() {
         {error && <p className="text-sm text-destructive mt-4">{error}</p>}
 
         <Button type="submit" className="w-full mt-5" size="lg" disabled={submitting || !hydrated || items.length === 0}>
-          {submitting ? (<><Loader2 className="w-4 h-4 animate-spin" /> Lägger order …</>) : 'Lägg order'}
+          {submitting ? (<><Loader2 className="w-4 h-4 animate-spin" /> Till betalning …</>) : 'Till betalning'}
         </Button>
         <p className="text-[11px] text-muted-foreground mt-3">
-          Ingen betalning nu. Vi tar fram en ritning som du godkänner, därefter betalar du. Leverans ca 4 veckor.
+          Du betalar säkert med kort, Swish eller Klarna. Gallret tillverkas efter betalning. Leverans ca 4 veckor.
         </p>
       </div>
     </form>

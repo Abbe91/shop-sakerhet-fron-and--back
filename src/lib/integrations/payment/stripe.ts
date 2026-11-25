@@ -1,0 +1,85 @@
+import 'server-only';
+
+import Stripe from 'stripe';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { getSiteUrl } from '@/lib/siteUrl';
+import type { PaymentProvider } from './types';
+
+let client: Stripe | null = null;
+/** Lazily create the Stripe client. Null when STRIPE_SECRET_KEY is unset. */
+export function stripeClient(): Stripe | null {
+  if (client) return client;
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) return null;
+  client = new Stripe(key); // use the SDK's pinned API version
+  return client;
+}
+
+export function stripeConfigured(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY);
+}
+
+/**
+ * Stripe adapter — hosted Checkout Session. Payment methods (card + Apple/Google Pay,
+ * Swish, Klarna) are enabled in the Stripe Dashboard via dynamic payment methods; Stripe
+ * automatically orders them per local rules (for SE: direct options before credit/BNPL),
+ * which satisfies the "Swish before Klarna" requirement without hard-coding the order.
+ * The order is marked paid ONLY by the webhook, never from the redirect. Idempotency key = order id.
+ */
+export const stripeProvider: PaymentProvider = {
+  id: 'stripe',
+
+  async createPayment(orderId, init) {
+    const stripe = stripeClient();
+    if (!stripe) throw new Error('Stripe is not configured (STRIPE_SECRET_KEY missing).');
+
+    const site = getSiteUrl();
+    const emailParam = init.customerEmail ? `&email=${encodeURIComponent(init.customerEmail)}` : '';
+
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: 'payment',
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: 'sek',
+              unit_amount: init.amountOre, // öre maps 1:1 to Stripe's smallest unit
+              product_data: { name: `Säkerhetab order ${init.orderNumber}` },
+            },
+          },
+        ],
+        customer_email: init.customerEmail,
+        client_reference_id: orderId,
+        metadata: { orderId, orderNumber: init.orderNumber },
+        payment_intent_data: { metadata: { orderId, orderNumber: init.orderNumber } },
+        success_url: `${site}/order/${init.orderNumber}?paid=1${emailParam}`,
+        cancel_url: `${site}/kassa?avbruten=1`,
+      },
+      { idempotencyKey: `checkout:${orderId}` },
+    );
+
+    if (supabaseAdmin) {
+      await supabaseAdmin.from('payments').insert({
+        order_id: orderId,
+        provider: 'stripe',
+        status: 'pending',
+        amount_ore: init.amountOre,
+        external_ref: session.id,
+        idempotency_key: `stripe:${session.id}`,
+      });
+    }
+
+    return { provider: 'stripe', redirectUrl: session.url ?? undefined };
+  },
+};
+
+/** Refund a Stripe payment (full or partial) — used by the admin dashboard. */
+export async function refundStripePayment(paymentIntentId: string, amountOre?: number) {
+  const stripe = stripeClient();
+  if (!stripe) throw new Error('Stripe is not configured.');
+  return stripe.refunds.create({
+    payment_intent: paymentIntentId,
+    ...(amountOre != null ? { amount: amountOre } : {}),
+  });
+}

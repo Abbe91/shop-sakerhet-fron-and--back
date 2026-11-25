@@ -14,5 +14,5 @@ export interface CheckoutPreview {
 }
 
 export type CreateOrderResult =
-  | { ok: true; orderNumber: string }
+  | { ok: true; orderNumber: string; redirectUrl?: string; instructions?: string }
   | { ok: false; error: string };

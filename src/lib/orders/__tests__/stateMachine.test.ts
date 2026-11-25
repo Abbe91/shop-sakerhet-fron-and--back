@@ -50,6 +50,12 @@ describe('transition graph integrity', () => {
 });
 
 describe('canTransition / assertTransition', () => {
+  it('permits the direct-purchase path placed → awaiting_payment → paid → in_production', () => {
+    expect(canTransition('placed', 'awaiting_payment')).toBe(true);
+    expect(canTransition('awaiting_payment', 'paid')).toBe(true);
+    expect(canTransition('paid', 'in_production')).toBe(true);
+  });
+
   it('permits the full happy path draft → completed', () => {
     const path: OrderStatus[] = [
       'draft',
