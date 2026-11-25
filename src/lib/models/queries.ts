@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createServerSupabase } from '@/lib/supabase/server';
 import { SEED_COEFFICIENTS } from '@/lib/pricing/coefficients';
+import { getCatalog } from '@/lib/configurator/catalog.server';
 import type { ConfiguratorData, Extra, Model, ThicknessOption } from './types';
 
 // Raw row shapes (snake_case, as stored).
@@ -74,11 +75,12 @@ export async function getModelBySlug(slug: string): Promise<Model | null> {
  */
 export async function getConfiguratorData(): Promise<ConfiguratorData> {
   const supabase = createServerSupabase();
-  const [models, thickness, extras, settings] = await Promise.all([
+  const [models, thickness, extras, settings, catalog] = await Promise.all([
     supabase.from('models').select(MODEL_COLUMNS).eq('is_active', true).eq('requires_quote', false).order('sort_order'),
     supabase.from('thickness_prices').select('thickness_mm, cost_per_m2_ore').eq('is_active', true).order('thickness_mm'),
     supabase.from('extras').select('code, label, description, category, cost_ore').eq('is_active', true).order('sort_order'),
     supabase.from('price_settings').select('vat_rate').limit(1).maybeSingle(),
+    getCatalog(),
   ]);
 
   const thicknesses: ThicknessOption[] = (
@@ -102,5 +104,6 @@ export async function getConfiguratorData(): Promise<ConfiguratorData> {
         })),
     extras: extrasList,
     vatRate: vat != null ? Number(vat) : SEED_COEFFICIENTS.vatRate,
+    catalog,
   };
 }

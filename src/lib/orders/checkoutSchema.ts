@@ -9,7 +9,16 @@ export const checkoutItemSchema = z.object({
   quantity: z.number().int().min(1).max(1000),
   openable: z.boolean().default(false),
   hingeSide: z.enum(['top', 'bottom', 'left', 'right']).nullable().default(null),
+  openingDirection: z.enum(['out', 'in']).nullable().default(null),
   lockType: z.enum(['cylinder', 'padlock']).nullable().default(null),
+  mounting: z.string().max(40).default('wall'),
+  vinkeljarn: z.array(z.enum(['top', 'right', 'bottom', 'left'])).default([]),
+  placement: z.string().max(20).default('outdoor'),
+  wallMaterial: z.string().max(40).default(''),
+  screwHoleMm: z.number().int().min(1).max(50).default(11),
+  surface: z.string().max(40).default('svart'),
+  ralCode: z.string().max(20).nullable().default(null),
+  extraRustProtection: z.boolean().default(false),
   addOns: z.array(z.enum(ADD_ON_IDS)).default([]),
 });
 

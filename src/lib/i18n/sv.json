@@ -59,7 +59,8 @@
       "A": { "name": "Modell A – Rutor", "short": "Kvadratiska hål, skuret ur en stålplåt." },
       "B": { "name": "Modell B – Liggande", "short": "Liggande rektanglar, skuret ur en stålplåt." },
       "C": { "name": "Modell C – Stående", "short": "Stående rektanglar, skuret ur en stålplåt." },
-      "D": { "name": "Modell D – Runtnät fyrkant", "short": "Rutnät, skuret ur en stålplåt." },
+      "E": { "name": "Modell E – Horisontella ribbor", "short": "Breda horisontella slitsar, skuret ur en stålplåt." },
+      "F": { "name": "Modell F – Vertikala ribbor", "short": "Höga vertikala slitsar, skuret ur en stålplåt." },
       "K": { "name": "Modell K – Egendesignat galler", "short": "Rita ditt eget galler i designern. Pris enligt offert." },
       "S": { "name": "Modell S – Smidesgaller", "short": "Smitt galler – den enda svetsade modellen. Pris enligt offert." }
     }

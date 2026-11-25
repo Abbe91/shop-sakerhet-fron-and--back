@@ -8,17 +8,18 @@ const MODEL_IMAGES: Record<string, string | null> = {
   A: '/model-a.webp',
   B: '/model-b.webp',
   C: '/model-c.webp',
-  D: null,
+  E: null,
+  F: null,
   K: null,
   S: null,
 };
 
-const CONFIGURABLE = ['A', 'B', 'C', 'D'] as const;
+const CONFIGURABLE = ['A', 'B', 'C', 'E', 'F'] as const;
 
 export default function HomePage() {
   const t = getTranslations('sv');
   const stepIcons = [Ruler, SlidersHorizontal, FileCheck2, Truck];
-  const modelCodes = ['A', 'B', 'C', 'D', 'K', 'S'] as const;
+  const modelCodes = ['A', 'B', 'C', 'E', 'F', 'K', 'S'] as const;
 
   return (
     <>

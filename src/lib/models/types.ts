@@ -37,4 +37,5 @@ export interface ConfiguratorData {
   thicknesses: ThicknessOption[];
   extras: Extra[];
   vatRate: number;
+  catalog: import('@/lib/configurator/catalog').ConfiguratorCatalog;
 }

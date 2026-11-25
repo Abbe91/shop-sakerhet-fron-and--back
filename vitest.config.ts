@@ -21,6 +21,8 @@ export default defineConfig({
         'src/lib/pricing/coefficients.ts',
         'src/lib/pricing/schema.ts',
         'src/lib/orders/stateMachine.ts',
+        'src/lib/orders/totals.ts',
+        'src/lib/configurator/rules.ts',
         'src/lib/money.ts',
       ],
       thresholds: {

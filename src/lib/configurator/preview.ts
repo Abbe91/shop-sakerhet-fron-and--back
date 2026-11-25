@@ -6,7 +6,7 @@
  * This is a representative preview (hole count scales with size), NOT the manufacturing
  * drawing — the production drawing is produced by admin/factory later.
  */
-export type PreviewPattern = 'A' | 'B' | 'C' | 'D';
+export type PreviewPattern = 'A' | 'B' | 'C' | 'E' | 'F';
 
 export interface PreviewRect {
   x: number;
@@ -29,10 +29,11 @@ function clamp(n: number, lo: number, hi: number): number {
 
 // Target cell size (mm) and gap per pattern.
 const PATTERN: Record<PreviewPattern, { cellW: number; cellH: number; gap: number }> = {
-  A: { cellW: 90, cellH: 90, gap: 24 },
-  B: { cellW: 160, cellH: 70, gap: 24 },
-  C: { cellW: 70, cellH: 160, gap: 24 },
-  D: { cellW: 46, cellH: 46, gap: 16 },
+  A: { cellW: 90, cellH: 90, gap: 24 }, // rutor
+  B: { cellW: 160, cellH: 70, gap: 24 }, // liggande rektanglar
+  C: { cellW: 70, cellH: 160, gap: 24 }, // stående rektanglar
+  E: { cellW: 1_000_000, cellH: 70, gap: 28 }, // horisontella ribbor (full-width bars)
+  F: { cellW: 70, cellH: 1_000_000, gap: 28 }, // vertikala ribbor (full-height bars)
 };
 
 const MAX_PER_AXIS = 24; // keep the rect count sane for very large grilles

@@ -27,12 +27,19 @@ describe('buildPreview', () => {
   });
 
   it('degenerate tiny sizes do not throw and produce at least a frame', () => {
-    const p = buildPreview('D', 1, 1);
+    const p = buildPreview('E', 1, 1);
     expect(p.holes.length).toBeGreaterThanOrEqual(0);
   });
 
   it('caps the hole count for very large grilles', () => {
-    const p = buildPreview('D', 100000, 100000);
+    const p = buildPreview('A', 100000, 100000);
     expect(p.holes.length).toBeLessThanOrEqual(24 * 24);
+  });
+
+  it('E is full-width horizontal ribs; F is full-height vertical ribs', () => {
+    const e = buildPreview('E', 1500, 1500).holes[0];
+    const f = buildPreview('F', 1500, 1500).holes[0];
+    expect(e.width).toBeGreaterThan(e.height);
+    expect(f.height).toBeGreaterThan(f.width);
   });
 });
