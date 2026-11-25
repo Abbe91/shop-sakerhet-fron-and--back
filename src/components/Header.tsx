@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, Phone, ShoppingCart } from 'lucide-react';
+import { Menu, X, Phone, ShoppingCart, User } from 'lucide-react';
 import { getTranslations } from '@/lib/i18n';
 import { phoneHref } from '@/lib/contact';
 import { useCart } from '@/components/cart/CartProvider';
@@ -69,6 +69,13 @@ export default function Header() {
           </nav>
 
           <div className="flex items-center gap-3">
+            <Link
+              href="/konto"
+              className="hidden sm:flex items-center justify-center w-9 h-9 rounded-lg border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all"
+              aria-label={t.nav.account}
+            >
+              <User className="w-4 h-4" />
+            </Link>
             <Link
               href="/varukorg"
               className="relative flex items-center justify-center w-9 h-9 rounded-lg border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all"
