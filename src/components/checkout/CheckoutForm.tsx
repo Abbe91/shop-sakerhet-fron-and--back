@@ -7,7 +7,7 @@ import { Loader2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCart } from '@/components/cart/CartProvider';
 import { formatKronor } from '@/lib/money';
-import { previewCheckout, createOrder } from '@/lib/orders/actions';
+import { previewCheckout, createOrder, checkInvoiceEligibility } from '@/lib/orders/actions';
 import type { CheckoutPreview } from '@/lib/orders/actionTypes';
 import type { CheckoutItemInput } from '@/lib/orders/checkoutSchema';
 
@@ -16,8 +16,11 @@ export default function CheckoutForm() {
   const { items, totals, hydrated, clear } = useCart();
 
   const [customerType, setCustomerType] = useState<'private' | 'business'>('private');
+  const [email, setEmail] = useState('');
   const [postcode, setPostcode] = useState('');
   const [wantsInstallation, setWantsInstallation] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'online' | 'invoice'>('online');
+  const [invoice, setInvoice] = useState<{ eligible: boolean; termsDays: number }>({ eligible: false, termsDays: 30 });
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -67,6 +70,27 @@ export default function CheckoutForm() {
     return () => clearTimeout(timer);
   }, [checkoutItems, postcode, wantsInstallation]);
 
+  // B2B invoice eligibility — checked server-side by e-mail (admin's invoice_enabled flag).
+  const eligSeq = useRef(0);
+  useEffect(() => {
+    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    if (customerType !== 'business' || !valid) {
+      setInvoice({ eligible: false, termsDays: 30 });
+      return;
+    }
+    const id = ++eligSeq.current;
+    const timer = setTimeout(async () => {
+      const r = await checkInvoiceEligibility(email);
+      if (id === eligSeq.current) setInvoice(r);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [email, customerType]);
+
+  // Keep the chosen method valid — fall back to online whenever invoice isn't offered.
+  useEffect(() => {
+    if (!invoice.eligible && paymentMethod === 'invoice') setPaymentMethod('online');
+  }, [invoice.eligible, paymentMethod]);
+
   if (hydrated && items.length === 0) {
     return (
       <div className="rounded-lg border border-border bg-card p-10 text-center">
@@ -98,7 +122,7 @@ export default function CheckoutForm() {
         country: 'SE',
       },
       wantsInstallation,
-      paymentMethod: 'online',
+      paymentMethod: customerType === 'business' && invoice.eligible ? paymentMethod : 'online',
       specConfirmed: fd.get('specConfirmed') === 'on',
       termsAccepted: fd.get('terms') === 'on',
       angerrattAck: fd.get('angerratt') === 'on',
@@ -133,7 +157,7 @@ export default function CheckoutForm() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block"><span className="text-xs text-muted-foreground">Namn *</span><input name="name" className={field} required /></label>
-            <label className="block"><span className="text-xs text-muted-foreground">E-post *</span><input name="email" type="email" className={field} required /></label>
+            <label className="block"><span className="text-xs text-muted-foreground">E-post *</span><input name="email" type="email" className={field} required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
             <label className="block"><span className="text-xs text-muted-foreground">Telefon</span><input name="phone" className={field} /></label>
             {customerType === 'business' && (
               <>
@@ -166,6 +190,23 @@ export default function CheckoutForm() {
               <input type="checkbox" checked={wantsInstallation} onChange={(e) => setWantsInstallation(e.target.checked)} className="mt-1" />
               <span>Lägg till montering i {preview.installationArea} (+{formatKronor(preview.installationPriceOre)} inkl. moms)</span>
             </label>
+          </section>
+        )}
+
+        {/* Payment method — invoice only for admin-approved B2B customers */}
+        {customerType === 'business' && invoice.eligible && (
+          <section>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3">Betalsätt</h2>
+            <div className="space-y-2">
+              <label className={`flex items-start gap-3 rounded-md border p-3 cursor-pointer ${paymentMethod === 'online' ? 'border-primary bg-primary/5' : 'border-border'}`}>
+                <input type="radio" name="paymentMethod" checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} className="mt-1" />
+                <span className="text-sm text-gray-300"><span className="text-white font-medium">Betala direkt</span> — kort, Swish eller Klarna. Produktionen startar efter betalning.</span>
+              </label>
+              <label className={`flex items-start gap-3 rounded-md border p-3 cursor-pointer ${paymentMethod === 'invoice' ? 'border-primary bg-primary/5' : 'border-border'}`}>
+                <input type="radio" name="paymentMethod" checked={paymentMethod === 'invoice'} onChange={() => setPaymentMethod('invoice')} className="mt-1" />
+                <span className="text-sm text-gray-300"><span className="text-white font-medium">Faktura</span> — {invoice.termsDays} dagar netto. En faktura skickas till din e-post/adress.</span>
+              </label>
+            </div>
           </section>
         )}
 
@@ -216,12 +257,21 @@ export default function CheckoutForm() {
 
         {error && <p className="text-sm text-destructive mt-4">{error}</p>}
 
-        <Button type="submit" className="w-full mt-5" size="lg" disabled={submitting || !hydrated || items.length === 0}>
-          {submitting ? (<><Loader2 className="w-4 h-4 animate-spin" /> Till betalning …</>) : 'Till betalning'}
-        </Button>
-        <p className="text-[11px] text-muted-foreground mt-3">
-          Du betalar säkert med kort, Swish eller Klarna. Gallret tillverkas efter betalning. Leverans ca 4 veckor.
-        </p>
+        {(() => {
+          const payByInvoice = customerType === 'business' && invoice.eligible && paymentMethod === 'invoice';
+          return (
+            <>
+              <Button type="submit" className="w-full mt-5" size="lg" disabled={submitting || !hydrated || items.length === 0}>
+                {submitting ? (<><Loader2 className="w-4 h-4 animate-spin" /> {payByInvoice ? 'Skickar beställning …' : 'Till betalning …'}</>) : payByInvoice ? 'Slutför beställning' : 'Till betalning'}
+              </Button>
+              <p className="text-[11px] text-muted-foreground mt-3">
+                {payByInvoice
+                  ? `Vi skickar en faktura med ${invoice.termsDays} dagars betalningsvillkor. Gallret tillverkas enligt överenskommelse. Leverans ca 4 veckor.`
+                  : 'Du betalar säkert med kort, Swish eller Klarna. Gallret tillverkas efter betalning. Leverans ca 4 veckor.'}
+              </p>
+            </>
+          );
+        })()}
       </div>
     </form>
   );

@@ -56,6 +56,8 @@ export default async function OrderPage({
               <p className="text-sm text-gray-200 mb-4">Din betalning är inte slutförd. Klicka nedan för att betala med kort, Swish eller Klarna.</p>
               <ResumePaymentButton orderNumber={order.orderNumber} email={email} />
             </>
+          ) : order.paymentProvider === 'invoice' ? (
+            <p className="text-sm text-gray-200">En faktura skickas till din e-post/adress med avtalade betalningsvillkor. Produktionen startar enligt överenskommelse.</p>
           ) : (
             <p className="text-sm text-gray-200">Betalningsinstruktioner har skickats till din e-post. Produktionen startar när betalningen registrerats.</p>
           )}

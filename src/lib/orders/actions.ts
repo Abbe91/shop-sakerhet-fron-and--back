@@ -8,6 +8,7 @@ import { getEmailProvider, renderTemplate } from '@/lib/integrations/email';
 import { getOnlineProvider, getPaymentProviderFor, stripeConfigured } from '@/lib/integrations/payment';
 import { checkoutSchema, checkoutItemSchema } from './checkoutSchema';
 import { computeCheckout } from './compute.server';
+import { getInvoiceEligibility } from './invoiceEligibility';
 import type { CheckoutPreview, CreateOrderResult } from './actionTypes';
 
 function clientIp(): string {
@@ -42,6 +43,13 @@ export async function previewCheckout(input: unknown): Promise<CheckoutPreview |
     installationArea: c.installationArea,
     installationPriceOre: c.installationPriceOre,
   };
+}
+
+/** Is this e-mail approved for B2B invoice purchase? Used to show the invoice option at checkout. */
+export async function checkInvoiceEligibility(email: unknown): Promise<{ eligible: boolean; termsDays: number }> {
+  const parsed = z.string().trim().email().safeParse(email);
+  if (!parsed.success) return { eligible: false, termsDays: 30 };
+  return getInvoiceEligibility(parsed.data);
 }
 
 /** Place an order. Recomputes all prices server-side; never trusts client amounts. */
@@ -169,7 +177,9 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
   // Payment init. Order is marked paid ONLY by the Stripe webhook, never here.
   const init = { amountOre: c.totals.totalOre, orderNumber: o.order_number, customerEmail: d.email };
   try {
-    if (d.paymentMethod === 'invoice' && d.customerType === 'business') {
+    // Invoice is only honoured for business customers the admin has approved (invoice_enabled).
+    // Re-verified server-side — a tampered client choice falls through to online payment.
+    if (d.paymentMethod === 'invoice' && d.customerType === 'business' && (await getInvoiceEligibility(d.email)).eligible) {
       const provider = await getPaymentProviderFor('business');
       const r = await provider.createPayment(o.id, init);
       return { ok: true, orderNumber: o.order_number, instructions: r.instructions };
