@@ -19,10 +19,10 @@ export default function DataTable({
   empty?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
+    <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-admin">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-secondary/40 text-muted-foreground text-xs uppercase">
+          <thead className="bg-secondary/50 text-muted-foreground text-xs uppercase">
             <tr>
               {columns.map((c, i) => (
                 <th key={i} className={`px-4 py-2.5 font-medium ${c.align === 'right' ? 'text-right' : 'text-left'} ${c.className ?? ''}`}>{c.label}</th>

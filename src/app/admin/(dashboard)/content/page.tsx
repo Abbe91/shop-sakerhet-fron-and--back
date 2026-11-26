@@ -1,5 +1,5 @@
 import AdminPlaceholder from '@/components/admin/AdminPlaceholder';
 export const dynamic = 'force-dynamic';
 export default function Page() {
-  return <AdminPlaceholder title="Innehåll & e-post" note="FAQ, juridiska sidor, texter och e-postmallar (svenska) med förhandsvisning." />;
+  return <AdminPlaceholder title="Innehåll & media" note="FAQ, juridiska sidor, texter samt mediabibliotek (modellbilder, uppladdningar) med förhandsvisning." />;
 }

@@ -55,3 +55,57 @@
     display: none;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Admin dashboard theme — deep navy shell, brand-red accent. Scoped so the
+   storefront (which uses the default :root tokens above) is untouched. Every
+   admin page uses the semantic tokens, so this re-themes all of /admin at once.
+   ───────────────────────────────────────────────────────────────────────── */
+@layer base {
+  .admin-theme {
+    --background: 222 47% 7%;      /* ~#0B1220 deep navy */
+    --foreground: 210 40% 98%;
+    --card: 220 33% 13%;           /* ~#161E2D lighter navy */
+    --card-foreground: 210 40% 98%;
+    --popover: 220 33% 13%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 356 85% 50%;        /* brand red, a touch brighter on navy */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 26% 18%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 220 26% 18%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 356 85% 50%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 24% 20%;
+    --input: 220 24% 22%;
+    --ring: 356 85% 50%;
+    --radius: 0.9rem;
+  }
+
+  /* Best-effort light mode (dark navy is the designed target). */
+  .admin-theme.theme-light {
+    --background: 215 32% 94%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --secondary: 215 25% 90%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 215 25% 90%;
+    --muted-foreground: 215 16% 42%;
+    --border: 215 20% 82%;
+    --input: 215 20% 82%;
+    --ring: 356 85% 45%;
+  }
+}
+
+@layer utilities {
+  /* Soft elevated card shadow used across the admin shell. */
+  .shadow-admin {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.55);
+  }
+}
