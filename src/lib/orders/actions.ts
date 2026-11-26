@@ -4,7 +4,8 @@ import { headers } from 'next/headers';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { checkRateLimit } from '@/lib/rateLimit';
-import { getEmailProvider, renderTemplate } from '@/lib/integrations/email';
+import { renderTemplate } from '@/lib/integrations/email';
+import { sendLoggedEmail } from '@/lib/integrations/email/log.server';
 import { getOnlineProvider, getPaymentProviderFor, stripeConfigured } from '@/lib/integrations/payment';
 import { checkoutSchema, checkoutItemSchema } from './checkoutSchema';
 import { computeCheckout } from './compute.server';
@@ -178,15 +179,15 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
   // Count the redemption once the order is committed.
   if (c.appliedDiscount) await incrementDiscountUsage(c.appliedDiscount.id);
 
-  // Order-received + admin emails (best-effort).
+  // Order-received + admin emails (best-effort, logged to email_messages).
   try {
-    const email = getEmailProvider();
+    const customerId = (customer as { id: string } | null)?.id ?? null;
     const tpl = await renderTemplate('order_received', { name: d.name, order_number: o.order_number });
-    if (tpl) await email.send({ to: d.email, subject: tpl.subject, text: tpl.text });
+    if (tpl) await sendLoggedEmail({ to: d.email, subject: tpl.subject, text: tpl.text, templateKey: 'order_received', orderId: o.id, customerId });
     const adminTo = process.env.ADMIN_NOTIFY_EMAIL;
     if (adminTo) {
       const adminTpl = await renderTemplate('admin_new_order', { order_number: o.order_number });
-      if (adminTpl) await email.send({ to: adminTo, subject: adminTpl.subject, text: adminTpl.text });
+      if (adminTpl) await sendLoggedEmail({ to: adminTo, subject: adminTpl.subject, text: adminTpl.text, templateKey: 'admin_new_order', orderId: o.id });
     }
   } catch {
     /* email failure must not fail the order */

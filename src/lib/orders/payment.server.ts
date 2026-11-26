@@ -1,7 +1,8 @@
 import 'server-only';
 
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { getEmailProvider, renderTemplate } from '@/lib/integrations/email';
+import { renderTemplate } from '@/lib/integrations/email';
+import { sendLoggedEmail } from '@/lib/integrations/email/log.server';
 import { canTransition } from './stateMachine';
 
 async function logEvent(orderId: string, from: string | null, to: string, note: string) {
@@ -36,9 +37,8 @@ export async function markOrderPaid(orderId: string, externalRef?: string): Prom
   await supabaseAdmin.from('payments').update({ status: 'succeeded' }).eq('order_id', orderId).eq('status', 'pending');
 
   try {
-    const email = getEmailProvider();
     const tpl = await renderTemplate('payment_received', { name: order.customer_snapshot?.name ?? '', order_number: order.order_number });
-    if (tpl && order.customer_snapshot?.email) await email.send({ to: order.customer_snapshot.email, subject: tpl.subject, text: tpl.text });
+    if (tpl && order.customer_snapshot?.email) await sendLoggedEmail({ to: order.customer_snapshot.email, subject: tpl.subject, text: tpl.text, templateKey: 'payment_received', orderId });
   } catch {
     /* email failure must not fail webhook processing */
   }

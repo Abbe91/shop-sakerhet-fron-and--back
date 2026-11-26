@@ -3,7 +3,8 @@
 import { headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { checkRateLimit } from '@/lib/rateLimit';
-import { getEmailProvider, renderTemplate } from '@/lib/integrations/email';
+import { renderTemplate } from '@/lib/integrations/email';
+import { sendLoggedEmail } from '@/lib/integrations/email/log.server';
 import { loadCoefficients } from '@/lib/pricing/loadCoefficients.server';
 import { computePrice } from '@/lib/pricing/calculate';
 import { consultationSchema } from './schema';
@@ -69,14 +70,13 @@ export async function submitConsultation(input: unknown): Promise<ConsultationRe
     quantity: c.quantity,
   });
 
-  // Emails (best-effort).
+  // Emails (best-effort, logged to email_messages).
   try {
-    const email = getEmailProvider();
     const tpl = await renderTemplate('consultation_received', { name: d.name, quote_number: q.quote_number });
-    if (tpl) await email.send({ to: d.email, subject: tpl.subject, text: tpl.text });
+    if (tpl) await sendLoggedEmail({ to: d.email, subject: tpl.subject, text: tpl.text, templateKey: 'consultation_received' });
     const adminTo = process.env.ADMIN_NOTIFY_EMAIL ?? 'info@sakerhetab.se';
     const adminTpl = await renderTemplate('admin_new_consultation', { quote_number: q.quote_number });
-    if (adminTpl) await email.send({ to: adminTo, subject: adminTpl.subject, text: adminTpl.text });
+    if (adminTpl) await sendLoggedEmail({ to: adminTo, subject: adminTpl.subject, text: adminTpl.text, templateKey: 'admin_new_consultation' });
   } catch {
     /* email must not fail the submission */
   }

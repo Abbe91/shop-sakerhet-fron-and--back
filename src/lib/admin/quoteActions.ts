@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminUser } from './auth';
 import { logAudit } from './audit';
-import { getEmailProvider, renderTemplate } from '@/lib/integrations/email';
+import { renderTemplate } from '@/lib/integrations/email';
+import { sendLoggedEmail } from '@/lib/integrations/email/log.server';
 import { getSiteUrl } from '@/lib/siteUrl';
 import { loadCoefficients } from '@/lib/pricing/loadCoefficients.server';
 import { computePrice } from '@/lib/pricing/calculate';
@@ -76,7 +77,7 @@ export async function sendConfirmLink(id: string): Promise<Result> {
   if (!q) return { ok: false, error: 'Hittades inte.' };
   const confirmUrl = `${getSiteUrl()}/radgivning/bekrafta/${q.confirm_token}`;
   const tpl = await renderTemplate('consultation_confirm', { name: q.name, quote_number: q.quote_number, confirm_url: confirmUrl });
-  if (tpl) await getEmailProvider().send({ to: q.email, subject: tpl.subject, text: tpl.text });
+  if (tpl) await sendLoggedEmail({ to: q.email, subject: tpl.subject, text: tpl.text, templateKey: 'consultation_confirm' });
   await supabaseAdmin!.from('quotes').update({ status: 'contacted' }).eq('id', id).eq('status', 'new');
   await logAudit(admin, 'quote.send_confirm_link', 'quotes', id, {});
   revalidatePath(`/admin/quotes/${id}`);
@@ -91,7 +92,7 @@ export async function sendQuoteEmail(id: string): Promise<Result> {
   const q = data as { quote_number: string; name: string; email: string } | null;
   if (!q) return { ok: false, error: 'Hittades inte.' };
   const tpl = await renderTemplate('quote_sent', { name: q.name, quote_number: q.quote_number });
-  if (tpl) await getEmailProvider().send({ to: q.email, subject: tpl.subject, text: tpl.text });
+  if (tpl) await sendLoggedEmail({ to: q.email, subject: tpl.subject, text: tpl.text, templateKey: 'quote_sent' });
   await supabaseAdmin!.from('quotes').update({ status: 'sent' }).eq('id', id);
   await logAudit(admin, 'quote.send', 'quotes', id, {});
   revalidatePath(`/admin/quotes/${id}`);
@@ -111,7 +112,7 @@ export async function sendPaymentRequest(id: string): Promise<Result> {
   const bankgiro = (setting as { value: { bankgiro?: string } } | null)?.value?.bankgiro || '[bankgiro anges]';
   const amountKr = Math.round(q.price_incl_moms_ore / 100);
   const text = `Hej ${q.name},\n\nBetala ${amountKr} kr inkl. moms till bankgiro ${bankgiro}. Ange ${q.quote_number} som referens. Produktionen startar när betalningen registrerats.\n\nTack!\nSäkerhetab`;
-  await getEmailProvider().send({ to: q.email, subject: `Betalningsförfrågan ${q.quote_number}`, text });
+  await sendLoggedEmail({ to: q.email, subject: `Betalningsförfrågan ${q.quote_number}`, text, templateKey: 'payment_request' });
 
   await supabaseAdmin!.from('quotes').update({ status: 'awaiting_payment' }).eq('id', id);
   await logAudit(admin, 'quote.payment_request', 'quotes', id, { amountKr });

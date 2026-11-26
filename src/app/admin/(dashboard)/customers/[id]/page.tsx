@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { getAdminUser } from '@/lib/admin/auth';
 import { canManage } from '@/lib/admin/auth';
 import { getCustomerDetail } from '@/lib/admin/customers';
+import { getCustomerTimeline } from '@/lib/admin/crm';
 import { CustomerNotes, InvoiceControl } from '@/components/admin/CustomerControls';
+import CustomerCrm from '@/components/admin/CustomerCrm';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Panel from '@/components/admin/ui/Panel';
 import StatusBadge from '@/components/admin/ui/StatusBadge';
@@ -16,6 +18,7 @@ export default async function AdminCustomerDetail({ params }: { params: { id: st
   const admin = await getAdminUser();
   const c = await getCustomerDetail(params.id);
   if (!c) notFound();
+  const timeline = await getCustomerTimeline(params.id);
 
   const displayName = c.type === 'business' ? (c.companyName || c.name) : c.name;
 
@@ -45,6 +48,10 @@ export default async function AdminCustomerDetail({ params }: { params: { id: st
                 </>
               )}
             </dl>
+          </Panel>
+
+          <Panel title="Aktivitet & CRM" subtitle={timeline && timeline.openFollowUps > 0 ? `${timeline.openFollowUps} öppen uppföljning` : 'Logga samtal, möten och e-post'}>
+            <CustomerCrm customerId={c.id} entries={timeline?.entries ?? []} />
           </Panel>
 
           <Panel title={`Orderhistorik (${c.orders.length})`}>

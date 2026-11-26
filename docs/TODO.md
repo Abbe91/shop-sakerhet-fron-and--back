@@ -46,6 +46,15 @@ deferred, derived, or needing the owner's confirmation.
   `used_count`. Kassa has a code field; the discount shows on the summary, order page, account page
   and the receipt PDF. Gated test `discounts.test.ts`.
 
+## Admin content / CMS
+
+- [ ] **Content-pages editor (FAQ / legal / texts).** `content_pages` exists in the DB and the
+  storefront reads it, but there's no admin editor yet — /admin/content currently manages the
+  **media library** only. Add a rich-text/markdown editor + publish toggle for content_pages.
+  _(next admin checkpoint)_
+- [ ] **Attach media to models/content.** The media library (upload/alt/delete, public URLs) is
+  live; wiring those URLs into model images / content blocks / email bodies is a follow-up.
+
 ## Platform notes
 
 - [x] **Next.js security advisory — DONE (2026-11-24).** Bumped **both** repos to the latest
