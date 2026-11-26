@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
 import { CheckCircle2, Circle, Dot, FileText, Wallet, Download } from 'lucide-react';
 import ApprovalPanel from '@/components/account/ApprovalPanel';
+import ResumePaymentButton from '@/components/order/ResumePaymentButton';
 import { getSessionUser, getMyOrderDetail } from '@/lib/account/queries';
-import { ORDER_STATUS_LABEL_SV, ORDER_TIMELINE } from '@/lib/orders/labels';
+import { ORDER_STATUS_LABEL_SV, pickTimeline } from '@/lib/orders/labels';
 import { formatKronor } from '@/lib/money';
 
 export const metadata: Metadata = { title: 'Order', robots: { index: false } };
@@ -17,7 +18,8 @@ export default async function AccountOrderPage({ params }: { params: { number: s
   const order = await getMyOrderDetail(params.number, user.email);
   if (!order) notFound();
 
-  const currentIndex = ORDER_TIMELINE.indexOf(order.status);
+  const timeline = pickTimeline(order.events.map((e) => e.toStatus));
+  const currentIndex = timeline.indexOf(order.status);
   const offPath = currentIndex === -1;
 
   return (
@@ -31,11 +33,18 @@ export default async function AccountOrderPage({ params }: { params: { number: s
         <div className="mb-6"><ApprovalPanel orderNumber={order.orderNumber} signedUrl={order.drawing.signedUrl} /></div>
       )}
 
-      {/* Payment instructions */}
-      {order.paymentInstructions && (
+      {/* Payment */}
+      {order.status === 'awaiting_payment' && (
         <div className="mb-6 rounded-lg border border-primary/30 bg-primary/5 p-5">
           <h3 className="font-bold text-white mb-2 flex items-center gap-2"><Wallet className="w-5 h-5 text-primary" /> Betalning</h3>
-          <p className="text-sm text-gray-200">{order.paymentInstructions}</p>
+          {order.paymentProvider === 'stripe' ? (
+            <>
+              <p className="text-sm text-gray-200 mb-3">Din betalning är inte slutförd. Betala med kort, Swish eller Klarna.</p>
+              <ResumePaymentButton orderNumber={order.orderNumber} email={user.email} />
+            </>
+          ) : order.paymentInstructions ? (
+            <p className="text-sm text-gray-200">{order.paymentInstructions}</p>
+          ) : null}
         </div>
       )}
 
@@ -54,7 +63,7 @@ export default async function AccountOrderPage({ params }: { params: { number: s
           <p className="text-sm text-gray-300">Nuvarande status: <strong className="text-white">{ORDER_STATUS_LABEL_SV[order.status]}</strong></p>
         ) : (
           <ol className="space-y-3">
-            {ORDER_TIMELINE.map((s, i) => {
+            {timeline.map((s, i) => {
               const done = i < currentIndex;
               const current = i === currentIndex;
               return (

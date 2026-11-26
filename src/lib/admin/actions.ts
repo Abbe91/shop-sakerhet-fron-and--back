@@ -3,7 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminUser } from './auth';
+import { logAudit } from './audit';
 import { canTransition, isOrderStatus, type OrderStatus } from '@/lib/orders/stateMachine';
+import { markOrderPaid } from '@/lib/orders/payment.server';
+import { getCheckoutSessionStatus } from '@/lib/integrations/payment/stripe';
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -51,6 +54,38 @@ export async function markOrderPaidManual(orderId: string, note = 'Betalning reg
 
   revalidatePath(`/admin/orders/${order.order_number}`);
   return { ok: true };
+}
+
+/**
+ * Reconcile an order's payment with Stripe (for a missed/late webhook). Fetches the latest
+ * Stripe Checkout Session's authoritative status and, if paid, applies it through the same
+ * verified path (markOrderPaid → paid → in_production). Safe & idempotent.
+ */
+export async function syncPaymentWithStripe(orderId: string): Promise<Result> {
+  const admin = await getAdminUser();
+  if (!admin || !supabaseAdmin) return { ok: false, error: 'Behörighet saknas.' };
+
+  const { data } = await supabaseAdmin
+    .from('payments')
+    .select('external_ref, status')
+    .eq('order_id', orderId)
+    .eq('provider', 'stripe')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const pay = data as { external_ref: string; status: string } | null;
+  if (!pay?.external_ref) return { ok: false, error: 'Ingen Stripe-betalning att synka.' };
+
+  const status = await getCheckoutSessionStatus(pay.external_ref);
+  if (!status) return { ok: false, error: 'Kunde inte hämta status från Stripe.' };
+
+  if (status.paymentStatus === 'paid' || status.intentStatus === 'succeeded') {
+    await markOrderPaid(orderId);
+    await logAudit(admin, 'order.sync_payment', 'orders', orderId, { ...status, result: 'paid' });
+    return { ok: true };
+  }
+  await logAudit(admin, 'order.sync_payment', 'orders', orderId, { ...status, result: 'not_paid' });
+  return { ok: false, error: `Stripe-status: betalning ${status.paymentStatus}${status.intentStatus ? ` / ${status.intentStatus}` : ''}.` };
 }
 
 /** Append an internal admin note to the order. */

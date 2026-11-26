@@ -23,6 +23,7 @@ export interface OrderView {
   type: string;
   placedAt: string | null;
   customerName: string;
+  paymentProvider: string;
   subtotalOre: number;
   shippingOre: number;
   installationOre: number;
@@ -66,7 +67,7 @@ export async function getOrderForTracking(orderNumber: string, email: string): P
   const snapshotEmail = (o.customer_snapshot?.email ?? '').toLowerCase();
   if (snapshotEmail !== email.trim().toLowerCase()) return null;
 
-  const [{ data: items }, { data: events }] = await Promise.all([
+  const [{ data: items }, { data: events }, { data: paymentRow }] = await Promise.all([
     supabaseAdmin
       .from('order_items')
       .select('model_code, config, quantity, unit_incl_moms_ore, line_total_ore')
@@ -76,7 +77,15 @@ export async function getOrderForTracking(orderNumber: string, email: string): P
       .select('to_status, note, created_at')
       .eq('order_id', o.id)
       .order('created_at'),
+    supabaseAdmin
+      .from('payments')
+      .select('provider')
+      .eq('order_id', o.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
+  const paymentProvider = (paymentRow as { provider: string } | null)?.provider ?? (o.type === 'business' ? 'invoice' : 'manual');
 
   return {
     orderNumber: o.order_number,
@@ -84,6 +93,7 @@ export async function getOrderForTracking(orderNumber: string, email: string): P
     type: o.type,
     placedAt: o.placed_at,
     customerName: o.customer_snapshot?.name ?? '',
+    paymentProvider,
     subtotalOre: o.subtotal_ore,
     shippingOre: o.shipping_ore,
     installationOre: o.installation_ore,

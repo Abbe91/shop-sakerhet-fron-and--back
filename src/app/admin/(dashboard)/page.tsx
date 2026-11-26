@@ -21,6 +21,13 @@ export default async function AdminOverview() {
     <div>
       <h1 className="text-2xl font-black text-white mb-6">Översikt</h1>
 
+      {s.bankgiroMissing && (
+        <div className="mb-6 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>Bankgiro saknas i Inställningar. Manuella betalningsförfrågningar (bank/Swish) visar inga betalningsuppgifter förrän det är ifyllt.</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {cards.map((c) => (
           <div key={c.label} className="rounded-lg border border-border bg-card p-5">

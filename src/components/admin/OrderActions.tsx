@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { changeOrderStatus, markOrderPaidManual, addOrderNote } from '@/lib/admin/actions';
+import { changeOrderStatus, markOrderPaidManual, addOrderNote, syncPaymentWithStripe } from '@/lib/admin/actions';
 import { ORDER_STATUS_LABEL_SV } from '@/lib/orders/labels';
 import type { OrderStatus } from '@/lib/orders/stateMachine';
 
@@ -40,9 +40,14 @@ export default function OrderActions({
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {canMarkPaid && (
-        <Button onClick={() => run(() => markOrderPaidManual(orderId), 'paid')} disabled={busy !== null}>
-          {busy === 'paid' ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Markera som betald → produktion
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => run(() => markOrderPaidManual(orderId), 'paid')} disabled={busy !== null}>
+            {busy === 'paid' ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Markera som betald → produktion
+          </Button>
+          <Button variant="outline" onClick={() => run(() => syncPaymentWithStripe(orderId), 'sync')} disabled={busy !== null}>
+            {busy === 'sync' ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Synka betalning med Stripe
+          </Button>
+        </div>
       )}
 
       {allowed.length > 0 && (

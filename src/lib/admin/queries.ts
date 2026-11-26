@@ -13,10 +13,11 @@ export interface OverviewStats {
   needsAction: number;
   openQuotes: number;
   openConsultations: number;
+  bankgiroMissing: boolean;
 }
 
 export async function getOverviewStats(): Promise<OverviewStats> {
-  const empty: OverviewStats = { revenueOre: 0, orderCount: 0, byStatus: {}, needsAction: 0, openQuotes: 0, openConsultations: 0 };
+  const empty: OverviewStats = { revenueOre: 0, orderCount: 0, byStatus: {}, needsAction: 0, openQuotes: 0, openConsultations: 0, bankgiroMissing: false };
   if (!supabaseAdmin) return empty;
 
   const { data: orders } = await supabaseAdmin.from('orders').select('status, total_ore');
@@ -31,12 +32,14 @@ export async function getOverviewStats(): Promise<OverviewStats> {
     if (ACTION_STATUSES.includes(o.status)) needsAction += 1;
   }
 
-  const [{ count: openQuotes }, { count: openConsultations }] = await Promise.all([
+  const [{ count: openQuotes }, { count: openConsultations }, { data: company }] = await Promise.all([
     supabaseAdmin.from('quotes').select('id', { count: 'exact', head: true }).eq('kind', 'quote').eq('status', 'new'),
     supabaseAdmin.from('quotes').select('id', { count: 'exact', head: true }).eq('kind', 'consultation').in('status', ['new', 'contacted']),
+    supabaseAdmin.from('settings').select('value').eq('key', 'company').maybeSingle(),
   ]);
+  const bankgiroMissing = !((company as { value: { bankgiro?: string } } | null)?.value?.bankgiro);
 
-  return { revenueOre, orderCount: rows.length, byStatus, needsAction, openQuotes: openQuotes ?? 0, openConsultations: openConsultations ?? 0 };
+  return { revenueOre, orderCount: rows.length, byStatus, needsAction, openQuotes: openQuotes ?? 0, openConsultations: openConsultations ?? 0, bankgiroMissing };
 }
 
 export interface AdminOrderSummary {

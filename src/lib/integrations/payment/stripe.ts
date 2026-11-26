@@ -74,6 +74,24 @@ export const stripeProvider: PaymentProvider = {
   },
 };
 
+/**
+ * Retrieve the authoritative payment status of a Checkout Session from Stripe — used by the
+ * admin "sync payment" action to recover from a missed/failed webhook. Returns the session's
+ * payment_status ('paid' | 'unpaid' | 'no_payment_required') and the PaymentIntent status.
+ */
+export async function getCheckoutSessionStatus(sessionId: string): Promise<{ paymentStatus: string; intentStatus: string | null } | null> {
+  const stripe = stripeClient();
+  if (!stripe) return null;
+  try {
+    const s = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['payment_intent'] });
+    const pi = s.payment_intent;
+    const intentStatus = pi && typeof pi !== 'string' ? pi.status : null;
+    return { paymentStatus: s.payment_status, intentStatus };
+  } catch {
+    return null;
+  }
+}
+
 /** Refund a Stripe payment (full or partial) — used by the admin dashboard. */
 export async function refundStripePayment(paymentIntentId: string, amountOre?: number) {
   const stripe = stripeClient();

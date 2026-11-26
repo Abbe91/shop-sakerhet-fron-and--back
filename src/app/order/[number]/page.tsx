@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CheckCircle2, Circle, Dot } from 'lucide-react';
+import { Wallet } from 'lucide-react';
+import ResumePaymentButton from '@/components/order/ResumePaymentButton';
 import { getOrderForTracking } from '@/lib/orders/tracking';
-import { ORDER_STATUS_LABEL_SV, ORDER_TIMELINE } from '@/lib/orders/labels';
+import { ORDER_STATUS_LABEL_SV, pickTimeline } from '@/lib/orders/labels';
 import { formatKronor } from '@/lib/money';
 
 export const metadata: Metadata = { title: 'Din order', robots: { index: false } };
@@ -30,7 +32,8 @@ export default async function OrderPage({
     );
   }
 
-  const currentIndex = ORDER_TIMELINE.indexOf(order.status);
+  const timeline = pickTimeline(order.events.map((e) => e.toStatus));
+  const currentIndex = timeline.indexOf(order.status);
   const offPath = currentIndex === -1; // cancelled / refunded / on_hold
 
   return (
@@ -44,6 +47,21 @@ export default async function OrderPage({
         </p>
       </div>
 
+      {/* Payment box (only while awaiting payment) */}
+      {order.status === 'awaiting_payment' && (
+        <section className="rounded-lg border border-primary/30 bg-primary/5 p-6 mb-6">
+          <h2 className="font-bold text-white mb-2 flex items-center gap-2"><Wallet className="w-5 h-5 text-primary" /> Betalning</h2>
+          {order.paymentProvider === 'stripe' ? (
+            <>
+              <p className="text-sm text-gray-200 mb-4">Din betalning är inte slutförd. Klicka nedan för att betala med kort, Swish eller Klarna.</p>
+              <ResumePaymentButton orderNumber={order.orderNumber} email={email} />
+            </>
+          ) : (
+            <p className="text-sm text-gray-200">Betalningsinstruktioner har skickats till din e-post. Produktionen startar när betalningen registrerats.</p>
+          )}
+        </section>
+      )}
+
       {/* Timeline */}
       <section className="rounded-lg border border-border bg-card p-6 mb-6">
         <h2 className="font-bold text-white mb-4">Status</h2>
@@ -51,7 +69,7 @@ export default async function OrderPage({
           <p className="text-sm text-gray-300">Nuvarande status: <strong className="text-white">{ORDER_STATUS_LABEL_SV[order.status]}</strong></p>
         ) : (
           <ol className="space-y-3">
-            {ORDER_TIMELINE.map((s, i) => {
+            {timeline.map((s, i) => {
               const done = i < currentIndex;
               const current = i === currentIndex;
               return (

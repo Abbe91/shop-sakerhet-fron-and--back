@@ -51,11 +51,27 @@ export async function POST(request: Request) {
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
+        // Synchronous methods (card) are paid here. Async methods (Klarna, Swish, bank
+        // debits) complete LATER via checkout.session.async_payment_succeeded — don't mark
+        // paid unless payment_status is already 'paid'.
         const s = event.data.object as Stripe.Checkout.Session;
         if (s.payment_status === 'paid') {
           const orderId = orderIdOf(s.metadata, s.client_reference_id);
           if (orderId) await markOrderPaid(orderId);
         }
+        break;
+      }
+      case 'checkout.session.async_payment_succeeded': {
+        // Klarna / other delayed methods confirmed.
+        const s = event.data.object as Stripe.Checkout.Session;
+        const orderId = orderIdOf(s.metadata, s.client_reference_id);
+        if (orderId) await markOrderPaid(orderId);
+        break;
+      }
+      case 'checkout.session.async_payment_failed': {
+        const s = event.data.object as Stripe.Checkout.Session;
+        const orderId = orderIdOf(s.metadata, s.client_reference_id);
+        if (orderId) await markPaymentFailed(orderId);
         break;
       }
       case 'payment_intent.succeeded': {

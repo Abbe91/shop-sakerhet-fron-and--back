@@ -61,6 +61,7 @@ export interface AccountOrderDetail {
   items: { modelCode: string; config: Record<string, unknown>; quantity: number; lineTotalOre: number }[];
   events: { toStatus: OrderStatus; note: string; createdAt: string }[];
   drawing: AccountDrawing | null;
+  paymentProvider: string;
   paymentInstructions: string | null;
 }
 
@@ -100,9 +101,11 @@ export async function getMyOrderDetail(orderNumber: string, email: string): Prom
     drawing = { id: dr.id, version: dr.version, status: dr.status, signedUrl, changeComment: dr.change_comment };
   }
 
+  const provider = (paymentRow as { provider: string } | null)?.provider ?? (o.type === 'business' ? 'invoice' : 'manual');
   let instructions: string | null = null;
-  if (o.status === 'awaiting_payment') {
-    const provider = (paymentRow as { provider: string } | null)?.provider ?? (o.type === 'business' ? 'invoice' : 'manual');
+  // Manual/invoice get bank/invoice instructions; Stripe orders get a "complete payment"
+  // flow on the page instead (no bank-transfer text).
+  if (o.status === 'awaiting_payment' && provider !== 'stripe') {
     const bankgiro = (companySetting as { value: { bankgiro?: string } } | null)?.value?.bankgiro ?? '';
     instructions = paymentInstructions(provider, o.total_ore, o.order_number, bankgiro);
   }
@@ -130,6 +133,7 @@ export async function getMyOrderDetail(orderNumber: string, email: string): Prom
       createdAt: e.created_at,
     })),
     drawing,
+    paymentProvider: provider,
     paymentInstructions: instructions,
   };
 }

@@ -20,7 +20,19 @@ export const ORDER_STATUS_LABEL_SV: Record<OrderStatus, string> = {
   on_hold: 'Pausad',
 };
 
-/** The normal forward sequence, for rendering a progress timeline. */
+/** Standard direct-purchase timeline (A/B/C/E/F) — no drawing-approval steps. */
+export const STANDARD_TIMELINE: OrderStatus[] = [
+  'placed',
+  'awaiting_payment',
+  'paid',
+  'in_production',
+  'ready_to_ship',
+  'shipped',
+  'delivered',
+  'completed',
+];
+
+/** Full timeline including the drawing-approval steps (consultation/quote orders that used them). */
 export const ORDER_TIMELINE: OrderStatus[] = [
   'placed',
   'drawing_in_progress',
@@ -34,3 +46,13 @@ export const ORDER_TIMELINE: OrderStatus[] = [
   'delivered',
   'completed',
 ];
+
+const DRAWING_STATUSES = ['drawing_in_progress', 'awaiting_customer_approval', 'approved'];
+
+/**
+ * Pick the timeline for an order: the standard (no-drawing) one unless the order has actually
+ * passed through a drawing-approval status (detected from its events).
+ */
+export function pickTimeline(statusesSeen: string[]): OrderStatus[] {
+  return statusesSeen.some((s) => DRAWING_STATUSES.includes(s)) ? ORDER_TIMELINE : STANDARD_TIMELINE;
+}
