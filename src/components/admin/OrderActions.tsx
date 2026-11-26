@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { changeOrderStatus, markOrderPaidManual, addOrderNote, syncPaymentWithStripe } from '@/lib/admin/actions';
 import { ORDER_STATUS_LABEL_SV } from '@/lib/orders/labels';
@@ -29,8 +30,8 @@ export default function OrderActions({
     setError(null);
     const res = await fn();
     setBusy(null);
-    if (res.ok) router.refresh();
-    else setError(res.error ?? 'Något gick fel.');
+    if (res.ok) { toast.success('Klart.'); router.refresh(); }
+    else { setError(res.error ?? 'Något gick fel.'); toast.error(res.error ?? 'Något gick fel.'); }
   }
 
   const canMarkPaid = status === 'awaiting_payment' || status === 'invoiced';

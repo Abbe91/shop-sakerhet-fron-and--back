@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { setQuotePrice, updateQuoteSpec, changeQuoteStatus, sendConfirmLink, sendQuoteEmail, sendPaymentRequest, convertToOrder } from '@/lib/admin/quoteActions';
 import { oreToKronor } from '@/lib/money';
@@ -44,8 +45,8 @@ export default function QuoteActions({
     setBusy(key); setErr(null); setMsg(null);
     const res = await fn();
     setBusy(null);
-    if (res.ok) { setMsg(res.message ?? 'Klart.'); router.refresh(); }
-    else setErr(res.error ?? 'Något gick fel.');
+    if (res.ok) { setMsg(res.message ?? 'Klart.'); toast.success(res.message ?? 'Klart.'); router.refresh(); }
+    else { setErr(res.error ?? 'Något gick fel.'); toast.error(res.error ?? 'Något gick fel.'); }
   }
 
   const field = 'rounded-md border border-input bg-background px-2 py-1.5 text-sm w-full';

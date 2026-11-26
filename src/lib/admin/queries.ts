@@ -42,6 +42,16 @@ export async function getOverviewStats(): Promise<OverviewStats> {
   return { revenueOre, orderCount: rows.length, byStatus, needsAction, openQuotes: openQuotes ?? 0, openConsultations: openConsultations ?? 0, bankgiroMissing };
 }
 
+/** Lightweight counts for the sidebar badges (runs on every admin page). */
+export async function getSidebarBadges(): Promise<{ orders: number; quotes: number }> {
+  if (!supabaseAdmin) return { orders: 0, quotes: 0 };
+  const [{ count: orders }, { count: quotes }] = await Promise.all([
+    supabaseAdmin.from('orders').select('id', { count: 'exact', head: true }).in('status', ['awaiting_payment', 'in_production', 'ready_to_ship']),
+    supabaseAdmin.from('quotes').select('id', { count: 'exact', head: true }).in('status', ['new', 'contacted']),
+  ]);
+  return { orders: orders ?? 0, quotes: quotes ?? 0 };
+}
+
 export interface AdminOrderSummary {
   orderNumber: string;
   status: OrderStatus;

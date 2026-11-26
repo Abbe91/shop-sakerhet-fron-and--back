@@ -1,6 +1,8 @@
 import { getPricingData, getPriceHistory } from '@/lib/admin/pricing';
 import PricingEditor from '@/components/admin/PricingEditor';
 import PriceSimulator from '@/components/admin/PriceSimulator';
+import PageHeader from '@/components/admin/ui/PageHeader';
+import Panel from '@/components/admin/ui/Panel';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +11,7 @@ export default async function AdminPricing() {
 
   return (
     <div className="max-w-5xl">
-      <h1 className="text-2xl font-black text-white mb-6">Produkter &amp; priser</h1>
+      <PageHeader title="Modeller & priser" subtitle="Stålpris, tillägg, marginal och moms — ändringar gäller direkt i kalkylen och loggas." />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
         <PricingEditor data={data} />
@@ -20,8 +22,7 @@ export default async function AdminPricing() {
             extras={data.extras.map((e) => ({ code: e.code, label: e.label }))}
           />
 
-          <section className="rounded-lg border border-border bg-card p-5">
-            <h2 className="font-bold text-white mb-3">Prishistorik</h2>
+          <Panel title="Prishistorik">
             {history.length === 0 ? (
               <p className="text-sm text-muted-foreground">Inga ändringar än.</p>
             ) : (
@@ -35,7 +36,7 @@ export default async function AdminPricing() {
                 ))}
               </ul>
             )}
-          </section>
+          </Panel>
         </div>
       </div>
     </div>
