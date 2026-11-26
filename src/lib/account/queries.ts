@@ -56,6 +56,8 @@ export interface AccountOrderDetail {
   subtotalOre: number;
   shippingOre: number;
   installationOre: number;
+  discountOre: number;
+  discountCode: string;
   vatOre: number;
   totalOre: number;
   items: { modelCode: string; config: Record<string, unknown>; quantity: number; lineTotalOre: number }[];
@@ -71,14 +73,14 @@ export async function getMyOrderDetail(orderNumber: string, email: string): Prom
 
   const { data: order } = await supabaseAdmin
     .from('orders')
-    .select('id, order_number, status, type, placed_at, customer_snapshot, subtotal_ore, shipping_ore, installation_ore, vat_ore, total_ore')
+    .select('id, order_number, status, type, placed_at, customer_snapshot, subtotal_ore, shipping_ore, installation_ore, discount_ore, discount_code, vat_ore, total_ore')
     .eq('order_number', orderNumber.trim())
     .ilike('customer_snapshot->>email', email)
     .maybeSingle();
   if (!order) return null;
   const o = order as {
     id: string; order_number: string; status: OrderStatus; type: string; placed_at: string | null;
-    subtotal_ore: number; shipping_ore: number; installation_ore: number; vat_ore: number; total_ore: number;
+    subtotal_ore: number; shipping_ore: number; installation_ore: number; discount_ore: number; discount_code: string; vat_ore: number; total_ore: number;
   };
 
   const [{ data: items }, { data: events }, { data: drawingRow }, { data: paymentRow }, { data: companySetting }] =
@@ -119,6 +121,8 @@ export async function getMyOrderDetail(orderNumber: string, email: string): Prom
     subtotalOre: o.subtotal_ore,
     shippingOre: o.shipping_ore,
     installationOre: o.installation_ore,
+    discountOre: o.discount_ore,
+    discountCode: o.discount_code,
     vatOre: o.vat_ore,
     totalOre: o.total_ore,
     items: ((items ?? []) as { model_code: string; config: Record<string, unknown>; quantity: number; line_total_ore: number }[]).map((i) => ({

@@ -39,11 +39,12 @@ deferred, derived, or needing the owner's confirmation.
   DHL / Bring / Budbee later. _(Phase 7)_
 - [ ] **AccountingProvider** — CSV + SIE4 export only; Fortnox / Visma later. _(Phase 7)_
 - [ ] **AnalyticsProvider** — no-op until cookie consent; GA4 / Meta Pixel later. _(Phase 8)_
-- [ ] **Discount-code redemption at checkout.** The admin editor (`/admin/shipping?tab=discounts`)
-  manages `discount_codes` (percent/fixed, scope, validity window, usage limit). Inlösen in the
-  kassa is NOT wired yet: still needs a server action to validate a code (active, in window, scope,
-  usage_limit vs used_count), recompute totals server-side, store the applied discount on the order,
-  and increment `used_count`. Same pattern as B2B invoice-at-checkout (server-authoritative). _(next)_
+- [x] **Discount-code redemption at checkout — DONE (2026-11-26).** Server-authoritative:
+  `lib/orders/discounts.server.ts` validates a code (active, in window, scope, usage_limit vs
+  used_count) and prices it against the goods subtotal incl. moms; `computeCheckout` applies it,
+  `createOrder` stores `discount_code`/`discount_ore` on the order (migration 0012) and increments
+  `used_count`. Kassa has a code field; the discount shows on the summary, order page, account page
+  and the receipt PDF. Gated test `discounts.test.ts`.
 
 ## Platform notes
 

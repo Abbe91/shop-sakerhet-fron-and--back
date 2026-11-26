@@ -7,6 +7,7 @@ import { estimateWeightGrams } from '@/lib/integrations/shipping/weight';
 import { getInstallationConfig } from '@/lib/installation.server';
 import { isInstallationArea } from '@/lib/installation';
 import { computeOrderTotals, type OrderTotals } from './totals';
+import { validateDiscount, computeDiscountInclOre, type AppliedDiscount } from './discounts.server';
 import type { CheckoutItemInput } from './checkoutSchema';
 
 export interface ComputedLine {
@@ -26,6 +27,14 @@ export interface CheckoutComputation {
   installationPriceOre: number;
   installationInclOre: number;
   vatRate: number;
+  /** The redeemed code (empty if none applied). */
+  discountCode: string;
+  /** INCL-moms discount applied to the goods (0 if none/invalid). */
+  discountInclOre: number;
+  /** Why a supplied code was rejected (null if none supplied or it was valid). */
+  discountReason: string | null;
+  /** The validated discount, for callers that need to record usage. */
+  appliedDiscount: AppliedDiscount | null;
   totals: OrderTotals;
 }
 
@@ -38,6 +47,7 @@ export async function computeCheckout(
   items: CheckoutItemInput[],
   postcode: string,
   wantsInstallation: boolean,
+  opts: { customerType?: 'private' | 'business'; discountCode?: string } = {},
 ): Promise<CheckoutComputation> {
   const coeffs = await loadCoefficients();
 
@@ -76,6 +86,23 @@ export async function computeCheckout(
   const installationInclOre = wantsInstallation && installationAvailable ? inst.priceOre : 0;
   const shippingInclOre = ship?.amountInclOre ?? 0;
 
+  // Discount — validated server-side against the goods (grille) subtotal, incl. moms.
+  const goodsInclOre = lines.reduce((s, l) => s + l.lineTotalOre, 0);
+  let discountCode = '';
+  let discountInclOre = 0;
+  let discountReason: string | null = null;
+  let appliedDiscount: AppliedDiscount | null = null;
+  if (opts.discountCode && opts.discountCode.trim()) {
+    const v = await validateDiscount(opts.discountCode, opts.customerType ?? 'private');
+    if (v.ok) {
+      appliedDiscount = v.discount;
+      discountInclOre = computeDiscountInclOre(v.discount, goodsInclOre);
+      discountCode = v.discount.code;
+    } else {
+      discountReason = v.reason;
+    }
+  }
+
   const totals = computeOrderTotals(
     lines.map((l) => ({
       unitInclMomsOre: l.unitInclOre,
@@ -85,6 +112,7 @@ export async function computeCheckout(
     shippingInclOre,
     installationInclOre,
     coeffs.vatRate,
+    discountInclOre,
   );
 
   return {
@@ -97,6 +125,10 @@ export async function computeCheckout(
     installationPriceOre: inst.priceOre,
     installationInclOre,
     vatRate: coeffs.vatRate,
+    discountCode,
+    discountInclOre,
+    discountReason,
+    appliedDiscount,
     totals,
   };
 }

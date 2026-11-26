@@ -3,6 +3,7 @@ export interface CheckoutPreview {
   subtotalOre: number;
   shippingOre: number;
   installationOre: number;
+  discountOre: number;
   vatOre: number;
   totalOre: number;
   shippingInclOre: number;
@@ -11,6 +12,12 @@ export interface CheckoutPreview {
   installationAvailable: boolean;
   installationArea: string;
   installationPriceOre: number;
+  /** The redeemed code (empty if none applied). */
+  discountCode: string;
+  /** INCL-moms discount applied (0 if none/invalid). */
+  discountInclOre: number;
+  /** Why a supplied code was rejected (null if none/valid). */
+  discountReason: string | null;
 }
 
 export type CreateOrderResult =

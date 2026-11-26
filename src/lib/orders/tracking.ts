@@ -27,6 +27,8 @@ export interface OrderView {
   subtotalOre: number;
   shippingOre: number;
   installationOre: number;
+  discountOre: number;
+  discountCode: string;
   vatOre: number;
   totalOre: number;
   items: OrderItemView[];
@@ -44,7 +46,7 @@ export async function getOrderForTracking(orderNumber: string, email: string): P
   const { data: order } = await supabaseAdmin
     .from('orders')
     .select(
-      'id, order_number, status, type, placed_at, customer_snapshot, subtotal_ore, shipping_ore, installation_ore, vat_ore, total_ore',
+      'id, order_number, status, type, placed_at, customer_snapshot, subtotal_ore, shipping_ore, installation_ore, discount_ore, discount_code, vat_ore, total_ore',
     )
     .eq('order_number', orderNumber.trim())
     .maybeSingle();
@@ -60,6 +62,8 @@ export async function getOrderForTracking(orderNumber: string, email: string): P
     subtotal_ore: number;
     shipping_ore: number;
     installation_ore: number;
+    discount_ore: number;
+    discount_code: string;
     vat_ore: number;
     total_ore: number;
   };
@@ -97,6 +101,8 @@ export async function getOrderForTracking(orderNumber: string, email: string): P
     subtotalOre: o.subtotal_ore,
     shippingOre: o.shipping_ore,
     installationOre: o.installation_ore,
+    discountOre: o.discount_ore,
+    discountCode: o.discount_code,
     vatOre: o.vat_ore,
     totalOre: o.total_ore,
     items: ((items ?? []) as {

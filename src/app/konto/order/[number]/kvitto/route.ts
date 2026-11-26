@@ -25,6 +25,8 @@ export async function GET(_request: Request, { params }: { params: { number: str
     subtotalOre: order.subtotalOre,
     shippingOre: order.shippingOre,
     installationOre: order.installationOre,
+    discountOre: order.discountOre,
+    discountCode: order.discountCode,
     vatOre: order.vatOre,
     totalOre: order.totalOre,
   });

@@ -92,6 +92,8 @@ export interface AdminOrderDetail {
   subtotalOre: number;
   shippingOre: number;
   installationOre: number;
+  discountOre: number;
+  discountCode: string;
   vatOre: number;
   totalOre: number;
   adminNotes: string;
@@ -107,7 +109,7 @@ export async function getAdminOrderDetail(orderNumber: string): Promise<AdminOrd
   if (!supabaseAdmin) return null;
   const { data: order } = await supabaseAdmin
     .from('orders')
-    .select('id, order_number, status, type, customer_snapshot, delivery_address, subtotal_ore, shipping_ore, installation_ore, vat_ore, total_ore, admin_notes, reference, spec_confirmed_at, placed_at')
+    .select('id, order_number, status, type, customer_snapshot, delivery_address, subtotal_ore, shipping_ore, installation_ore, discount_ore, discount_code, vat_ore, total_ore, admin_notes, reference, spec_confirmed_at, placed_at')
     .eq('order_number', orderNumber)
     .maybeSingle();
   if (!order) return null;
@@ -129,6 +131,8 @@ export async function getAdminOrderDetail(orderNumber: string): Promise<AdminOrd
     subtotalOre: o.subtotal_ore as number,
     shippingOre: o.shipping_ore as number,
     installationOre: o.installation_ore as number,
+    discountOre: o.discount_ore as number,
+    discountCode: o.discount_code as string,
     vatOre: o.vat_ore as number,
     totalOre: o.total_ore as number,
     adminNotes: (o.admin_notes as string) ?? '',

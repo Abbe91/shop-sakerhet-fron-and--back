@@ -8,6 +8,7 @@ import { getEmailProvider, renderTemplate } from '@/lib/integrations/email';
 import { getOnlineProvider, getPaymentProviderFor, stripeConfigured } from '@/lib/integrations/payment';
 import { checkoutSchema, checkoutItemSchema } from './checkoutSchema';
 import { computeCheckout } from './compute.server';
+import { incrementDiscountUsage } from './discounts.server';
 import { getInvoiceEligibility } from './invoiceEligibility';
 import type { CheckoutPreview, CreateOrderResult } from './actionTypes';
 
@@ -21,6 +22,8 @@ const previewSchema = z.object({
   items: z.array(checkoutItemSchema).default([]),
   postcode: z.string().trim().default(''),
   wantsInstallation: z.boolean().default(false),
+  customerType: z.enum(['private', 'business']).default('private'),
+  discountCode: z.string().trim().max(40).default(''),
 });
 
 /** Server-side checkout preview — authoritative totals, shipping and installation availability. */
@@ -28,12 +31,16 @@ export async function previewCheckout(input: unknown): Promise<CheckoutPreview |
   const parsed = previewSchema.safeParse(input);
   if (!parsed.success || parsed.data.items.length === 0) return null;
 
-  const c = await computeCheckout(parsed.data.items, parsed.data.postcode, parsed.data.wantsInstallation);
+  const c = await computeCheckout(parsed.data.items, parsed.data.postcode, parsed.data.wantsInstallation, {
+    customerType: parsed.data.customerType,
+    discountCode: parsed.data.discountCode,
+  });
   return {
     itemCount: parsed.data.items.reduce((s, i) => s + i.quantity, 0),
     subtotalOre: c.totals.subtotalOre,
     shippingOre: c.totals.shippingOre,
     installationOre: c.totals.installationOre,
+    discountOre: c.totals.discountOre,
     vatOre: c.totals.vatOre,
     totalOre: c.totals.totalOre,
     shippingInclOre: c.shippingInclOre,
@@ -42,6 +49,9 @@ export async function previewCheckout(input: unknown): Promise<CheckoutPreview |
     installationAvailable: c.installationAvailable,
     installationArea: c.installationArea,
     installationPriceOre: c.installationPriceOre,
+    discountCode: c.discountCode,
+    discountInclOre: c.discountInclOre,
+    discountReason: c.discountReason,
   };
 }
 
@@ -64,7 +74,10 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
   if (!supabaseAdmin) return { ok: false, error: 'Tjänsten är inte tillgänglig just nu.' };
 
   const d = parsed.data;
-  const c = await computeCheckout(d.items, d.deliveryAddress.postcode, d.wantsInstallation);
+  const c = await computeCheckout(d.items, d.deliveryAddress.postcode, d.wantsInstallation, {
+    customerType: d.customerType,
+    discountCode: d.discountCode,
+  });
   if (!c.shippable) {
     return { ok: false, error: 'Vi kunde inte beräkna frakt till den adressen. Kontakta oss.' };
   }
@@ -107,6 +120,8 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
       installation_ore: c.totals.installationOre,
       installation_opted: c.installationInclOre > 0,
       shipping_method: c.shippingMethod ?? '',
+      discount_code: c.discountCode,
+      discount_ore: c.totals.discountOre,
       vat_ore: c.totals.vatOre,
       total_ore: c.totals.totalOre,
       terms_accepted: true,
@@ -159,6 +174,9 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
     { order_id: o.id, from_status: 'placed', to_status: 'awaiting_payment', actor: { kind: 'system' }, note: 'Väntar på betalning' },
   ]);
   await supabaseAdmin.from('orders').update({ status: 'awaiting_payment' }).eq('id', o.id);
+
+  // Count the redemption once the order is committed.
+  if (c.appliedDiscount) await incrementDiscountUsage(c.appliedDiscount.id);
 
   // Order-received + admin emails (best-effort).
   try {

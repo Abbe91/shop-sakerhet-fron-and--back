@@ -97,6 +97,7 @@ export default async function AccountOrderPage({ params }: { params: { number: s
           <div className="flex justify-between text-muted-foreground"><dt>Delsumma (exkl. moms)</dt><dd>{formatKronor(order.subtotalOre)}</dd></div>
           {order.shippingOre > 0 && <div className="flex justify-between text-muted-foreground"><dt>Frakt (exkl. moms)</dt><dd>{formatKronor(order.shippingOre)}</dd></div>}
           {order.installationOre > 0 && <div className="flex justify-between text-muted-foreground"><dt>Montering (exkl. moms)</dt><dd>{formatKronor(order.installationOre)}</dd></div>}
+          {order.discountOre > 0 && <div className="flex justify-between text-green-300"><dt>Rabatt{order.discountCode ? ` (${order.discountCode})` : ''} (exkl. moms)</dt><dd>−{formatKronor(order.discountOre)}</dd></div>}
           <div className="flex justify-between text-muted-foreground"><dt>Moms</dt><dd>{formatKronor(order.vatOre)}</dd></div>
           <div className="flex justify-between text-white font-bold pt-1.5 border-t border-border"><dt>Totalt (inkl. moms)</dt><dd>{formatKronor(order.totalOre)}</dd></div>
         </dl>

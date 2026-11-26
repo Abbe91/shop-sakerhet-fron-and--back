@@ -10,6 +10,8 @@ export interface ReceiptData {
   subtotalOre: number;
   shippingOre: number;
   installationOre: number;
+  discountOre: number;
+  discountCode: string;
   vatOre: number;
   totalOre: number;
 }
@@ -66,6 +68,7 @@ export async function generateReceiptPdf(data: ReceiptData): Promise<Uint8Array>
   totalRow('Delsumma (exkl. moms)', data.subtotalOre);
   if (data.shippingOre > 0) totalRow('Frakt (exkl. moms)', data.shippingOre);
   if (data.installationOre > 0) totalRow('Montering (exkl. moms)', data.installationOre);
+  if (data.discountOre > 0) totalRow(`Rabatt${data.discountCode ? ` (${data.discountCode})` : ''} (exkl. moms)`, -data.discountOre);
   totalRow('Moms', data.vatOre);
   totalRow('Totalt (inkl. moms)', data.totalOre, true);
 

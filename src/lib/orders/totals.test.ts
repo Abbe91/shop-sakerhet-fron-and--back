@@ -28,8 +28,19 @@ describe('computeOrderTotals', () => {
       subtotalOre: 0,
       shippingOre: 0,
       installationOre: 0,
+      discountOre: 0,
       vatOre: 0,
       totalOre: 0,
     });
+  });
+
+  it('applies an incl-moms discount, reducing both net and VAT', () => {
+    // 412 000 incl goods, 100 000 incl discount → 80 000 net off, 20 000 VAT off.
+    const t = computeOrderTotals([line(412_000, 329_600, 1)], 0, 0, 0.25, 100_000);
+    expect(t.discountOre).toBe(80_000);
+    expect(t.vatOre).toBe(82_400 - 20_000); // grille VAT 82 400 − discount VAT 20 000
+    expect(t.totalOre).toBe(412_000 - 100_000);
+    // identity: total == subtotal + shipping + installation − discount + vat
+    expect(t.totalOre).toBe(t.subtotalOre + t.shippingOre + t.installationOre - t.discountOre + t.vatOre);
   });
 });

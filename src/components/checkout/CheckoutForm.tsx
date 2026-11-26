@@ -21,6 +21,8 @@ export default function CheckoutForm() {
   const [wantsInstallation, setWantsInstallation] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'online' | 'invoice'>('online');
   const [invoice, setInvoice] = useState<{ eligible: boolean; termsDays: number }>({ eligible: false, termsDays: 30 });
+  const [discountInput, setDiscountInput] = useState('');
+  const [appliedCode, setAppliedCode] = useState('');
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -61,14 +63,14 @@ export default function CheckoutForm() {
     const id = ++seq.current;
     setPreviewing(true);
     const timer = setTimeout(async () => {
-      const p = await previewCheckout({ items: checkoutItems, postcode, wantsInstallation });
+      const p = await previewCheckout({ items: checkoutItems, postcode, wantsInstallation, customerType, discountCode: appliedCode });
       if (id === seq.current) {
         setPreview(p);
         setPreviewing(false);
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [checkoutItems, postcode, wantsInstallation]);
+  }, [checkoutItems, postcode, wantsInstallation, customerType, appliedCode]);
 
   // B2B invoice eligibility — checked server-side by e-mail (admin's invoice_enabled flag).
   const eligSeq = useRef(0);
@@ -122,6 +124,7 @@ export default function CheckoutForm() {
         country: 'SE',
       },
       wantsInstallation,
+      discountCode: appliedCode,
       paymentMethod: customerType === 'business' && invoice.eligible ? paymentMethod : 'online',
       specConfirmed: fd.get('specConfirmed') === 'on',
       termsAccepted: fd.get('terms') === 'on',
@@ -224,6 +227,30 @@ export default function CheckoutForm() {
           </ul>
         </section>
 
+        {/* Discount code */}
+        <section>
+          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3">Rabattkod</h2>
+          {appliedCode && preview && preview.discountInclOre > 0 ? (
+            <div className="flex items-center justify-between rounded-md border border-green-500/30 bg-green-500/10 px-3 py-2 text-sm">
+              <span className="text-green-300">Rabattkod <span className="font-mono font-medium">{preview.discountCode || appliedCode}</span> tillämpad (−{formatKronor(preview.discountInclOre)}).</span>
+              <button type="button" onClick={() => { setAppliedCode(''); setDiscountInput(''); }} className="text-muted-foreground hover:text-white text-xs underline">Ta bort</button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <input
+                value={discountInput}
+                onChange={(e) => setDiscountInput(e.target.value)}
+                placeholder="Ange kod"
+                className={`${field} font-mono uppercase max-w-[200px]`}
+              />
+              <Button type="button" variant="outline" onClick={() => setAppliedCode(discountInput.trim())} disabled={discountInput.trim().length < 2}>Använd</Button>
+            </div>
+          )}
+          {appliedCode && preview?.discountReason && (
+            <p className="mt-2 text-sm text-destructive">{preview.discountReason}</p>
+          )}
+        </section>
+
         {/* Terms */}
         <section className="space-y-3">
           <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Bekräfta &amp; villkor</h2>
@@ -250,6 +277,9 @@ export default function CheckoutForm() {
           <div className="flex justify-between text-muted-foreground"><dt>Frakt</dt><dd>{previewing ? '…' : !postcode ? 'Ange postnr' : preview?.shippable ? formatKronor(preview.shippingInclOre) : '—'}</dd></div>
           {preview && preview.installationOre > 0 && (
             <div className="flex justify-between text-muted-foreground"><dt>Montering</dt><dd>{formatKronor(preview.installationPriceOre)}</dd></div>
+          )}
+          {preview && preview.discountInclOre > 0 && (
+            <div className="flex justify-between text-green-300"><dt>Rabatt{preview.discountCode ? ` (${preview.discountCode})` : ''}</dt><dd>−{formatKronor(preview.discountInclOre)}</dd></div>
           )}
           <div className="flex justify-between text-muted-foreground"><dt>Moms</dt><dd>{formatKronor(preview?.vatOre ?? totals.vatOre)}</dd></div>
           <div className="flex justify-between text-white font-bold text-base pt-2 border-t border-border"><dt>Totalt (inkl. moms)</dt><dd>{formatKronor(preview?.totalOre ?? totals.inclMomsOre)}</dd></div>

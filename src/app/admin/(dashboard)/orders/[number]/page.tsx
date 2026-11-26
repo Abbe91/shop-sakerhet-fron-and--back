@@ -70,6 +70,7 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
                 <div className="flex justify-between text-muted-foreground"><dt>Delsumma (exkl. moms)</dt><dd><Money ore={o.subtotalOre} /></dd></div>
                 {o.shippingOre > 0 && <div className="flex justify-between text-muted-foreground"><dt>Frakt</dt><dd><Money ore={o.shippingOre} /></dd></div>}
                 {o.installationOre > 0 && <div className="flex justify-between text-muted-foreground"><dt>Montering</dt><dd><Money ore={o.installationOre} /></dd></div>}
+                {o.discountOre > 0 && <div className="flex justify-between text-green-300"><dt>Rabatt{o.discountCode ? ` (${o.discountCode})` : ''}</dt><dd>−<Money ore={o.discountOre} /></dd></div>}
                 <div className="flex justify-between text-muted-foreground"><dt>Moms</dt><dd><Money ore={o.vatOre} /></dd></div>
                 <div className="flex justify-between text-white font-bold"><dt>Totalt (inkl. moms)</dt><dd><Money ore={o.totalOre} /></dd></div>
               </dl>
