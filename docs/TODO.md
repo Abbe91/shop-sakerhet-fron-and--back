@@ -55,3 +55,10 @@ deferred, derived, or needing the owner's confirmation.
   configurator code). The repo was scaffolded on Next 16.3.5; `AGENTS.md`'s auto-generated
   "This is NOT the Next.js you know" block came from that scaffold and no longer applies once pinned
   to 13.5.1 (its generator, `generate-agent-files.js`, does not exist in Next 13). _(see AGENTS.md note)_
+
+## Accounting export
+
+- [ ] **SIE4 export** (bokföring) — the admin invoices section exports CSV now. SIE4 requires
+  the company's BAS chart-of-accounts numbers (e.g. 1930 bank, 3001 försäljning, 2611 utg. moms)
+  which are owner/accountant-specific — not invented here. Provide the account numbers (or the
+  accountant's mapping) and I'll generate the SIE4 `#VER` entries. _(owner/accountant)_

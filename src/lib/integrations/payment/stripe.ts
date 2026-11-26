@@ -101,3 +101,18 @@ export async function refundStripePayment(paymentIntentId: string, amountOre?: n
     ...(amountOre != null ? { amount: amountOre } : {}),
   });
 }
+
+/** Refund by Checkout Session id (payments store the session id as external_ref). */
+export async function refundStripeBySession(sessionId: string, amountOre?: number): Promise<{ ok: boolean; error?: string }> {
+  const stripe = stripeClient();
+  if (!stripe) return { ok: false, error: 'Stripe är inte konfigurerat.' };
+  try {
+    const s = await stripe.checkout.sessions.retrieve(sessionId);
+    const piId = typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id;
+    if (!piId) return { ok: false, error: 'Ingen betalning att återbetala.' };
+    await refundStripePayment(piId, amountOre);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: `Stripe-återbetalning misslyckades: ${String(e)}` };
+  }
+}

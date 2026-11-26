@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { getAdminUser } from '@/lib/admin/auth';
 import { getAdminOrderDetail } from '@/lib/admin/queries';
 import OrderActions from '@/components/admin/OrderActions';
+import RefundControl from '@/components/admin/RefundControl';
+import { CreateInvoiceButton } from '@/components/admin/InvoiceControls';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Panel from '@/components/admin/ui/Panel';
 import StatusBadge from '@/components/admin/ui/StatusBadge';
@@ -123,6 +125,10 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
 
               <Panel title="Åtgärder">
                 <OrderActions orderId={o.id} status={o.status} allowed={[...allowedTransitions(o.status)]} />
+                <div className="mt-4 pt-4 border-t border-border space-y-3">
+                  <CreateInvoiceButton orderId={o.id} />
+                  {o.payments.some((p) => p.status === 'succeeded') && <RefundControl orderId={o.id} totalOre={o.totalOre} />}
+                </div>
               </Panel>
             </>
           )}
