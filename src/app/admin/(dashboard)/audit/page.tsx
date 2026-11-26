@@ -2,15 +2,19 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { requireRole } from '@/lib/admin/auth';
 import { listAuditLog, AUDIT_TABS } from '@/lib/admin/auditLog';
+import { changesFrom, formatChangeValue } from '@/lib/admin/auditChanges';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Tabs from '@/components/admin/ui/Tabs';
 import DataTable, { Row } from '@/components/admin/ui/DataTable';
 
 export const dynamic = 'force-dynamic';
 
+const SKIP_KEYS = new Set(['changes']);
+
 function summarize(data: Record<string, unknown> | null): string {
   if (!data) return '';
   return Object.entries(data)
+    .filter(([k]) => !SKIP_KEYS.has(k))
     .slice(0, 4)
     .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
     .join(' · ');
@@ -56,7 +60,26 @@ export default async function AdminAudit({ searchParams }: { searchParams: { tab
               <span className="text-muted-foreground">{r.entityLabel}</span>
               {r.entityId && <span className="ml-1 font-mono text-[11px] text-muted-foreground/70">{r.entityId.length > 14 ? `${r.entityId.slice(0, 8)}…` : r.entityId}</span>}
             </td>
-            <td className="px-4 py-2.5 text-muted-foreground hidden lg:table-cell max-w-[320px] truncate" title={summarize(r.data)}>{summarize(r.data)}</td>
+            <td className="px-4 py-2.5 text-muted-foreground hidden lg:table-cell max-w-[360px]">
+              {(() => {
+                const changes = changesFrom(r.data);
+                if (changes) {
+                  return (
+                    <ul className="space-y-0.5">
+                      {changes.map((c, i) => (
+                        <li key={i} className="text-xs">
+                          <span className="text-muted-foreground">{c.label}: </span>
+                          <span className="text-gray-400">{formatChangeValue(c.before, c.unit, c.suffix)}</span>
+                          <span className="text-muted-foreground/60"> → </span>
+                          <span className="text-foreground">{formatChangeValue(c.after, c.unit, c.suffix)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                }
+                return <span className="truncate block" title={summarize(r.data)}>{summarize(r.data)}</span>;
+              })()}
+            </td>
           </Row>
         ))}
       </DataTable>

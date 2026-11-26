@@ -6,6 +6,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminUser } from './auth';
 import { canManage } from './auth';
 import { logAudit } from './audit';
+import { diffChanges } from './auditChanges';
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -43,11 +44,18 @@ export async function upsertShippingRule(input: unknown): Promise<Result> {
     max_weight_g: d.maxWeightG, max_length_mm: d.maxLengthMm, price_ore: d.priceOre, sort_order: d.sortOrder, is_active: d.isActive,
   };
   if (d.id) {
+    const { data: prev } = await supabaseAdmin!.from('shipping_rules').select('name, postcode_prefix, min_weight_g, max_weight_g, max_length_mm, price_ore, sort_order, is_active').eq('id', d.id).maybeSingle();
     await supabaseAdmin!.from('shipping_rules').update(row).eq('id', d.id);
-    await logAudit(admin, 'shipping.rule_update', 'shipping_rules', d.id, row);
+    const changes = diffChanges(prev as Record<string, unknown> | null, row, [
+      { key: 'name', label: 'Namn' }, { key: 'postcode_prefix', label: 'Postnr-prefix' },
+      { key: 'min_weight_g', label: 'Min vikt (g)' }, { key: 'max_weight_g', label: 'Max vikt (g)' },
+      { key: 'max_length_mm', label: 'Max längd (mm)' }, { key: 'price_ore', label: 'Pris', unit: 'kr' },
+      { key: 'sort_order', label: 'Ordning' }, { key: 'is_active', label: 'Aktiv', unit: 'bool' },
+    ]);
+    await logAudit(admin, 'shipping.rule_update', 'shipping_rules', d.id, { name: d.name, changes });
   } else {
     const { data: created } = await supabaseAdmin!.from('shipping_rules').insert(row).select('id').single();
-    await logAudit(admin, 'shipping.rule_create', 'shipping_rules', (created as { id: string } | null)?.id ?? '', row);
+    await logAudit(admin, 'shipping.rule_create', 'shipping_rules', (created as { id: string } | null)?.id ?? '', { name: d.name, priceKr: Math.round(d.priceOre / 100) });
   }
   revalidatePath('/admin/shipping');
   return { ok: true, message: 'Fraktregel sparad.' };
@@ -88,9 +96,14 @@ export async function upsertDiscountCode(input: unknown): Promise<Result> {
     valid_from: d.validFrom || null, valid_until: d.validUntil || null, usage_limit: d.usageLimit, is_active: d.isActive,
   };
   if (d.id) {
+    const { data: prev } = await supabaseAdmin!.from('discount_codes').select('code, kind, value, customer_scope, usage_limit, is_active').eq('id', d.id).maybeSingle();
     const { error } = await supabaseAdmin!.from('discount_codes').update(row).eq('id', d.id);
     if (error) return { ok: false, error: error.code === '23505' ? 'Koden finns redan.' : 'Kunde inte spara.' };
-    await logAudit(admin, 'discount.update', 'discount_codes', d.id, row);
+    const changes = diffChanges(prev as Record<string, unknown> | null, row, [
+      { key: 'code', label: 'Kod' }, { key: 'kind', label: 'Typ' }, { key: 'value', label: 'Värde' },
+      { key: 'customer_scope', label: 'Omfattning' }, { key: 'usage_limit', label: 'Gräns' }, { key: 'is_active', label: 'Aktiv', unit: 'bool' },
+    ]);
+    await logAudit(admin, 'discount.update', 'discount_codes', d.id, { code: d.code, changes });
   } else {
     const { data: created, error } = await supabaseAdmin!.from('discount_codes').insert(row).select('id').single();
     if (error) return { ok: false, error: error.code === '23505' ? 'Koden finns redan.' : 'Kunde inte spara.' };

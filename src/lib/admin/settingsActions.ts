@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminUser, canManage } from './auth';
 import { logAudit } from './audit';
+import { diffChanges } from './auditChanges';
 import { getRawCompany } from './settings';
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
@@ -39,7 +40,21 @@ export async function updateCompanySettings(input: unknown): Promise<Result> {
   const existing = await getRawCompany();
   const value = { ...existing, ...parsed.data };
   await supabaseAdmin!.from('settings').upsert({ key: 'company', value, is_public: true, updated_by: admin.id }, { onConflict: 'key' });
-  await logAudit(admin, 'settings.company', 'settings', 'company', { orgNumber: parsed.data.orgNumber, bankgiro: parsed.data.bankgiro });
+  const changes = diffChanges(existing, parsed.data as unknown as Record<string, unknown>, [
+    { key: 'brandName', label: 'Varumärke' },
+    { key: 'legalName', label: 'Juridiskt namn' },
+    { key: 'orgNumber', label: 'Org.nr' },
+    { key: 'vatNumber', label: 'Momsreg.nr' },
+    { key: 'email', label: 'E-post' },
+    { key: 'phone', label: 'Telefon' },
+    { key: 'bankgiro', label: 'Bankgiro' },
+    { key: 'warrantyYears', label: 'Garanti (år)' },
+    { key: 'deliveryWeeks', label: 'Leveranstid (veckor)' },
+    { key: 'installationArea', label: 'Monteringsområde' },
+    { key: 'deliveryArea', label: 'Leveransområde' },
+    { key: 'manufacturingPartner', label: 'Tillverkningspartner' },
+  ]);
+  await logAudit(admin, 'settings.company', 'settings', 'company', { changes });
   for (const p of ['/admin/settings', '/admin', '/admin/production', '/admin/invoices']) revalidatePath(p);
   return { ok: true, message: 'Företagsuppgifter sparade.' };
 }
@@ -57,8 +72,15 @@ export async function updateInstallationSettings(input: unknown): Promise<Result
   const parsed = installationSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Ogiltiga uppgifter (postnummerprefix ska vara 2–3 siffror).' };
 
+  const { data: curRow } = await supabaseAdmin!.from('settings').select('value').eq('key', 'installation').maybeSingle();
+  const cur = ((curRow as { value: Record<string, unknown> } | null)?.value) ?? {};
   await supabaseAdmin!.from('settings').upsert({ key: 'installation', value: parsed.data, is_public: true, updated_by: admin.id }, { onConflict: 'key' });
-  await logAudit(admin, 'settings.installation', 'settings', 'installation', { priceOre: parsed.data.priceOre, prefixes: parsed.data.prefixes.length });
+  const changes = diffChanges(cur, parsed.data as unknown as Record<string, unknown>, [
+    { key: 'label', label: 'Område' },
+    { key: 'priceOre', label: 'Pris', unit: 'kr' },
+    { key: 'prefixes', label: 'Postnummerprefix' },
+  ]);
+  await logAudit(admin, 'settings.installation', 'settings', 'installation', { changes });
   for (const p of ['/admin/settings', '/kassa']) revalidatePath(p);
   return { ok: true, message: 'Monteringsinställningar sparade.' };
 }

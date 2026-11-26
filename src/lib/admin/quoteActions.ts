@@ -28,8 +28,9 @@ export async function setQuotePrice(id: string, priceInclOre: number): Promise<R
   if (!Number.isFinite(priceInclOre) || priceInclOre < 0) return { ok: false, error: 'Ogiltigt pris.' };
   const incl = Math.round(priceInclOre);
   const ex = Math.round(incl / 1.25);
+  const { data: prev } = await supabaseAdmin!.from('quotes').select('price_incl_moms_ore').eq('id', id).maybeSingle();
   await supabaseAdmin!.from('quotes').update({ price_incl_moms_ore: incl, price_ex_moms_ore: ex }).eq('id', id);
-  await logAudit(admin, 'quote.set_price', 'quotes', id, { priceInclOre: incl });
+  await logAudit(admin, 'quote.set_price', 'quotes', id, { changes: [{ label: 'Pris (inkl. moms)', before: (prev as { price_incl_moms_ore: number | null } | null)?.price_incl_moms_ore ?? null, after: incl, unit: 'kr' }] });
   revalidatePath(`/admin/quotes/${id}`);
   return { ok: true };
 }

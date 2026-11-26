@@ -38,9 +38,15 @@ export default async function AdminEmail({ searchParams }: { searchParams: { tab
                 <td className="px-4 py-2.5 text-gray-300 hidden md:table-cell truncate max-w-[280px]">{m.subject}</td>
                 <td className="px-4 py-2.5 text-muted-foreground hidden sm:table-cell font-mono text-xs">{m.templateKey || '—'}</td>
                 <td className="px-4 py-2.5 text-right">
-                  <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${m.status === 'sent' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-red-500/15 text-red-300 border-red-500/30'}`} title={m.error || undefined}>
-                    {m.status === 'sent' ? 'Skickad' : 'Misslyckad'}
-                  </span>
+                  {m.provider === 'dev' ? (
+                    <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium bg-amber-500/15 text-amber-300 border-amber-500/30" title="Dev-läge: e-post loggas men skickas inte (ingen RESEND_API_KEY).">
+                      Dev – ej skickat
+                    </span>
+                  ) : (
+                    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${m.status === 'sent' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-red-500/15 text-red-300 border-red-500/30'}`} title={m.error || undefined}>
+                      {m.status === 'sent' ? 'Skickad' : 'Misslyckad'}
+                    </span>
+                  )}
                 </td>
               </Row>
             ))}

@@ -9,6 +9,7 @@ import { logAudit } from './audit';
 type Result = { ok: true; message?: string } | { ok: false; error: string };
 
 const ROLES: AdminRole[] = ['owner', 'admin', 'production', 'support'];
+const ROLE_LABEL: Record<AdminRole, string> = { owner: 'Ägare', admin: 'Administratör', production: 'Produktion', support: 'Support' };
 
 async function auth() {
   const admin = await getAdminUser();
@@ -74,7 +75,7 @@ export async function setAdminRole(id: string, role: string): Promise<Result> {
   if (target.role === 'owner' && role !== 'owner' && target.is_active && (await activeOwnerCount()) <= 1) return { ok: false, error: 'Kan inte degradera den sista ägaren.' };
 
   await supabaseAdmin!.from('admin_users').update({ role }).eq('id', id);
-  await logAudit(actor, 'user.set_role', 'admin_users', id, { role });
+  await logAudit(actor, 'user.set_role', 'admin_users', id, { changes: [{ label: 'Roll', before: ROLE_LABEL[target.role], after: ROLE_LABEL[role as AdminRole] }] });
   revalidatePath('/admin/users');
   return { ok: true, message: 'Roll uppdaterad.' };
 }
@@ -90,7 +91,7 @@ export async function setAdminActive(id: string, active: boolean): Promise<Resul
   if (!active && target.role === 'owner' && target.is_active && (await activeOwnerCount()) <= 1) return { ok: false, error: 'Kan inte inaktivera den sista ägaren.' };
 
   await supabaseAdmin!.from('admin_users').update({ is_active: active }).eq('id', id);
-  await logAudit(actor, 'user.set_active', 'admin_users', id, { active });
+  await logAudit(actor, 'user.set_active', 'admin_users', id, { changes: [{ label: 'Status', before: target.is_active ? 'Aktiv' : 'Inaktiv', after: active ? 'Aktiv' : 'Inaktiv' }] });
   revalidatePath('/admin/users');
   return { ok: true, message: active ? 'Aktiverad.' : 'Inaktiverad.' };
 }

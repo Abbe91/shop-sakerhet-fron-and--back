@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getAdminUser, canManage } from './auth';
 import { logAudit } from './audit';
+import { repairMojibake } from '@/lib/utf8';
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -32,15 +33,17 @@ export async function uploadMedia(formData: FormData): Promise<Result> {
   if (!ALLOWED.includes(file.type)) return { ok: false, error: 'Filtypen stöds inte (bild eller PDF).' };
   if (file.size > MAX_BYTES) return { ok: false, error: 'Filen är för stor (max 10 MB).' };
 
-  const path = `uploads/${Date.now()}-${slugify(file.name)}`;
+  // Next's multipart parser can hand us the filename as UTF-8-decoded-as-Latin-1; repair it.
+  const filename = repairMojibake(file.name).slice(0, 160);
+  const path = `uploads/${Date.now()}-${slugify(filename)}`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { error: upErr } = await supabaseAdmin!.storage.from('media').upload(path, bytes, { contentType: file.type, upsert: false });
   if (upErr) return { ok: false, error: 'Uppladdningen misslyckades.' };
 
   await supabaseAdmin!.from('media').insert({
-    bucket: 'media', path, filename: file.name.slice(0, 160), mime_type: file.type, size_bytes: file.size, created_by: admin.id,
+    bucket: 'media', path, filename, mime_type: file.type, size_bytes: file.size, created_by: admin.id,
   });
-  await logAudit(admin, 'media.upload', 'media', path, { filename: file.name, size: file.size });
+  await logAudit(admin, 'media.upload', 'media', path, { filename, size: file.size });
   revalidatePath('/admin/content');
   return { ok: true, message: 'Uppladdad.' };
 }

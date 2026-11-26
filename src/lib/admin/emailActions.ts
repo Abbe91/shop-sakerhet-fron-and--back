@@ -53,5 +53,8 @@ export async function sendTestEmail(key: string, to: string): Promise<Result> {
   const res = await sendLoggedEmail({ to: to.trim(), subject, text: body, templateKey: key });
   await logAudit(admin, 'email.test_send', 'email_templates', key, { to });
   revalidatePath('/admin/email');
-  return res.ok ? { ok: true, message: `Testutskick skickat till ${to}.` } : { ok: false, error: 'E-posttjänsten returnerade ett fel (se loggen).' };
+
+  const devMode = !process.env.RESEND_API_KEY;
+  if (!res.ok) return { ok: false, error: 'E-posttjänsten returnerade ett fel (se loggen).' };
+  return { ok: true, message: devMode ? 'Testutskick loggat (dev-läge – ingen e-post skickades).' : `Testutskick skickat till ${to}.` };
 }

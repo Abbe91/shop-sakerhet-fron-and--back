@@ -58,14 +58,15 @@ export async function setInvoiceStatus(id: string, status: string): Promise<Resu
   if (status === 'sent') patch.sent_at = new Date().toISOString();
   if (status === 'paid') patch.paid_at = new Date().toISOString();
 
-  const { data: inv } = await supabaseAdmin!.from('invoices').select('order_id').eq('id', id).maybeSingle();
+  const { data: inv } = await supabaseAdmin!.from('invoices').select('order_id, status').eq('id', id).maybeSingle();
+  const before = (inv as { status: string } | null)?.status ?? null;
   await supabaseAdmin!.from('invoices').update(patch).eq('id', id);
 
   if (status === 'paid') {
     const orderId = (inv as { order_id: string } | null)?.order_id;
     if (orderId) await markOrderPaid(orderId); // idempotent: only advances awaiting_payment/placed
   }
-  await logAudit(admin, 'invoice.status', 'invoices', id, { status });
+  await logAudit(admin, 'invoice.status', 'invoices', id, { changes: [{ label: 'Fakturastatus', before, after: status }] });
   revalidatePath('/admin/invoices');
   return { ok: true };
 }
