@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getAdminUser } from '@/lib/admin/auth';
 import { getAdminOrderDetail } from '@/lib/admin/queries';
 import OrderActions from '@/components/admin/OrderActions';
 import PageHeader from '@/components/admin/ui/PageHeader';
@@ -12,6 +13,9 @@ import { ORDER_STATUS_LABEL_SV } from '@/lib/orders/labels';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminOrderDetail({ params }: { params: { number: string } }) {
+  const admin = await getAdminUser();
+  const isProduction = admin?.role === 'production';
+
   const o = await getAdminOrderDetail(params.number);
   if (!o) notFound();
 
@@ -20,9 +24,11 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
       <div className="flex justify-between py-0.5"><dt className="text-muted-foreground">{label}</dt><dd className="text-gray-200 text-right">{String(value)}</dd></div>
     ) : null;
 
+  const city = (o.deliveryAddress as { city?: string }).city ?? '';
+
   return (
     <div className="max-w-4xl">
-      <Link href="/admin/orders" className="text-sm text-muted-foreground hover:text-white">← Ordrar</Link>
+      <Link href={isProduction ? '/admin/production' : '/admin/orders'} className="text-sm text-muted-foreground hover:text-white">← Tillbaka</Link>
       <div className="mt-2">
         <PageHeader
           title={o.orderNumber}
@@ -38,7 +44,7 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
               <div key={idx} className="mb-4 last:mb-0">
                 <div className="flex justify-between text-sm mb-2">
                   <span className="text-white font-medium">Modell {i.modelCode} × {i.quantity}</span>
-                  <Money ore={i.lineTotalOre} className="text-white" />
+                  {!isProduction && <Money ore={i.lineTotalOre} className="text-white" />}
                 </div>
                 <dl className="text-xs rounded-md bg-background/50 p-3 space-y-0.5">
                   {configRow('Mått', `${String(i.config.widthMm)}×${String(i.config.heightMm)} mm`)}
@@ -57,13 +63,15 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
                 </dl>
               </div>
             ))}
-            <dl className="mt-3 border-t border-border pt-3 text-sm space-y-1">
-              <div className="flex justify-between text-muted-foreground"><dt>Delsumma (exkl. moms)</dt><dd><Money ore={o.subtotalOre} /></dd></div>
-              {o.shippingOre > 0 && <div className="flex justify-between text-muted-foreground"><dt>Frakt</dt><dd><Money ore={o.shippingOre} /></dd></div>}
-              {o.installationOre > 0 && <div className="flex justify-between text-muted-foreground"><dt>Montering</dt><dd><Money ore={o.installationOre} /></dd></div>}
-              <div className="flex justify-between text-muted-foreground"><dt>Moms</dt><dd><Money ore={o.vatOre} /></dd></div>
-              <div className="flex justify-between text-white font-bold"><dt>Totalt (inkl. moms)</dt><dd><Money ore={o.totalOre} /></dd></div>
-            </dl>
+            {!isProduction && (
+              <dl className="mt-3 border-t border-border pt-3 text-sm space-y-1">
+                <div className="flex justify-between text-muted-foreground"><dt>Delsumma (exkl. moms)</dt><dd><Money ore={o.subtotalOre} /></dd></div>
+                {o.shippingOre > 0 && <div className="flex justify-between text-muted-foreground"><dt>Frakt</dt><dd><Money ore={o.shippingOre} /></dd></div>}
+                {o.installationOre > 0 && <div className="flex justify-between text-muted-foreground"><dt>Montering</dt><dd><Money ore={o.installationOre} /></dd></div>}
+                <div className="flex justify-between text-muted-foreground"><dt>Moms</dt><dd><Money ore={o.vatOre} /></dd></div>
+                <div className="flex justify-between text-white font-bold"><dt>Totalt (inkl. moms)</dt><dd><Money ore={o.totalOre} /></dd></div>
+              </dl>
+            )}
           </Panel>
 
           <Panel title="Historik">
@@ -77,7 +85,7 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
             </ol>
           </Panel>
 
-          {o.adminNotes && (
+          {o.adminNotes && !isProduction && (
             <Panel title="Interna anteckningar">
               <pre className="text-xs text-gray-300 whitespace-pre-wrap font-sans">{o.adminNotes}</pre>
             </Panel>
@@ -85,30 +93,39 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
         </div>
 
         <div className="space-y-6">
-          <Panel title="Kund">
-            <div className="space-y-1 text-sm text-gray-300">
-              <div>{o.customer.name}</div>
-              <div className="text-muted-foreground">{o.customer.email}</div>
-              {o.customer.phone && <div className="text-muted-foreground">{o.customer.phone}</div>}
-              {o.customer.company_name && <div className="text-muted-foreground">{o.customer.company_name} {o.customer.org_number}</div>}
-              <div className="text-muted-foreground capitalize">{o.type}</div>
-            </div>
-            {o.specConfirmedAt && <p className="text-[11px] text-primary mt-2">Mått bekräftade {new Date(o.specConfirmedAt).toLocaleDateString('sv-SE')}</p>}
-            {o.payments.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-border space-y-1">
-                <h3 className="text-xs uppercase text-muted-foreground">Betalning</h3>
-                {o.payments.map((p, i) => (
-                  <div key={i} className="flex items-center justify-between text-xs text-gray-300">
-                    <span>{p.provider}</span><StatusBadge kind="payment" status={p.status} />
+          {isProduction ? (
+            <Panel title="Leverans">
+              <div className="text-sm text-gray-300">{o.customer.name}{city ? ` · ${city}` : ''}</div>
+              {o.specConfirmedAt && <p className="text-[11px] text-primary mt-2">Mått bekräftade {new Date(o.specConfirmedAt).toLocaleDateString('sv-SE')}</p>}
+            </Panel>
+          ) : (
+            <>
+              <Panel title="Kund">
+                <div className="space-y-1 text-sm text-gray-300">
+                  <div>{o.customer.name}</div>
+                  <div className="text-muted-foreground">{o.customer.email}</div>
+                  {o.customer.phone && <div className="text-muted-foreground">{o.customer.phone}</div>}
+                  {o.customer.company_name && <div className="text-muted-foreground">{o.customer.company_name} {o.customer.org_number}</div>}
+                  <div className="text-muted-foreground capitalize">{o.type}</div>
+                </div>
+                {o.specConfirmedAt && <p className="text-[11px] text-primary mt-2">Mått bekräftade {new Date(o.specConfirmedAt).toLocaleDateString('sv-SE')}</p>}
+                {o.payments.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-border space-y-1">
+                    <h3 className="text-xs uppercase text-muted-foreground">Betalning</h3>
+                    {o.payments.map((p, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs text-gray-300">
+                        <span>{p.provider}</span><StatusBadge kind="payment" status={p.status} />
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-          </Panel>
+                )}
+              </Panel>
 
-          <Panel title="Åtgärder">
-            <OrderActions orderId={o.id} status={o.status} allowed={[...allowedTransitions(o.status)]} />
-          </Panel>
+              <Panel title="Åtgärder">
+                <OrderActions orderId={o.id} status={o.status} allowed={[...allowedTransitions(o.status)]} />
+              </Panel>
+            </>
+          )}
         </div>
       </div>
     </div>

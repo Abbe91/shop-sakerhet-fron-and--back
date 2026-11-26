@@ -1,3 +1,5 @@
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { Toaster } from 'sonner';
 import { requireAdmin } from '@/lib/admin/auth';
 import { getSidebarBadges } from '@/lib/admin/queries';
@@ -7,6 +9,14 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
+
+  // The production role may only see Produktion + an individual order's spec (no money).
+  if (admin.role === 'production') {
+    const pathname = headers().get('x-pathname') ?? '';
+    const allowed = pathname.startsWith('/admin/production') || /^\/admin\/orders\/[^/]+$/.test(pathname);
+    if (!allowed) redirect('/admin/production');
+  }
+
   const badges = await getSidebarBadges();
 
   return (
