@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { matchesSegment, type SegmentCriteria, type ContactProjection } from '@/lib/marketing/segment';
 
 export interface SubscriberRow {
   id: string;
@@ -17,11 +18,19 @@ export interface SubscriberRow {
   postcode: string;
   ordersCount: number;
   lastOrderAt: string | null;
+  hasConsultation: boolean;
 }
 
-export interface SubscriberFilters { status?: string; type?: string; source?: string; q?: string }
+export interface SubscriberFilters { status?: string; type?: string; source?: string; q?: string; criteria?: SegmentCriteria }
 
-/** All marketing contacts, enriched with order counts (by e-mail, like Kunder). */
+export function toProjection(r: SubscriberRow): ContactProjection {
+  return {
+    consentStatus: r.consentStatus, suppressed: r.suppressed, softOptin: r.softOptin, type: r.type,
+    postcode: r.postcode, tags: r.tags, ordersCount: r.ordersCount, lastOrderAt: r.lastOrderAt, hasConsultation: r.hasConsultation,
+  };
+}
+
+/** All marketing contacts, enriched with order counts + consultation flag (by e-mail, like Kunder). */
 export async function listSubscribers(f: SubscriberFilters = {}): Promise<SubscriberRow[]> {
   if (!supabaseAdmin) return [];
 
@@ -32,8 +41,11 @@ export async function listSubscribers(f: SubscriberFilters = {}): Promise<Subscr
     .limit(5000);
   const contacts = (data ?? []) as { id: string; email: string; name: string; consent_status: string; consent_source: string; consent_at: string | null; soft_optin: boolean; suppressed: boolean; tags: string[]; city: string; postcode: string }[];
 
-  // Order stats + customer type per e-mail.
-  const { data: orders } = await supabaseAdmin.from('orders').select('customer_snapshot, type, placed_at, created_at').limit(5000);
+  // Order stats + customer type, and consultation flag, per e-mail.
+  const [{ data: orders }, { data: consults }] = await Promise.all([
+    supabaseAdmin.from('orders').select('customer_snapshot, type, placed_at, created_at').limit(5000),
+    supabaseAdmin.from('quotes').select('email').eq('kind', 'consultation').limit(5000),
+  ]);
   const stats = new Map<string, { count: number; last: string | null; type: string }>();
   for (const o of (orders ?? []) as { customer_snapshot: { email?: string } | null; type: string; placed_at: string | null; created_at: string }[]) {
     const email = (o.customer_snapshot?.email ?? '').toLowerCase();
@@ -44,17 +56,20 @@ export async function listSubscribers(f: SubscriberFilters = {}): Promise<Subscr
     if (!cur.last || (when && when > cur.last)) cur.last = when;
     stats.set(email, cur);
   }
+  const consultEmails = new Set(((consults ?? []) as { email: string }[]).map((c) => c.email.toLowerCase()));
 
   let rows: SubscriberRow[] = contacts.map((c) => {
-    const s = stats.get(c.email.toLowerCase());
+    const key = c.email.toLowerCase();
+    const s = stats.get(key);
     return {
       id: c.id, email: c.email, name: c.name, consentStatus: c.consent_status, consentSource: c.consent_source,
       consentAt: c.consent_at, softOptin: c.soft_optin, suppressed: c.suppressed, tags: c.tags ?? [],
       type: s?.type ?? 'private', city: c.city, postcode: c.postcode,
-      ordersCount: s?.count ?? 0, lastOrderAt: s?.last ?? null,
+      ordersCount: s?.count ?? 0, lastOrderAt: s?.last ?? null, hasConsultation: consultEmails.has(key),
     };
   });
 
+  if (f.criteria) rows = rows.filter((r) => matchesSegment(toProjection(r), f.criteria!));
   if (f.status && f.status !== 'all') rows = rows.filter((r) => r.consentStatus === f.status);
   if (f.type && f.type !== 'all') rows = rows.filter((r) => r.type === f.type);
   if (f.source && f.source !== 'all') rows = rows.filter((r) => r.consentSource === f.source);

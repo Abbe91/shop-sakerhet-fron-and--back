@@ -108,6 +108,30 @@ export async function unsubscribeByToken(tok: string): Promise<{ ok: boolean; em
   return { ok: true, email: c.email };
 }
 
+/**
+ * Import a contact from a CSV (admin confirmed lawful consent). Marks 'subscribed' with source
+ * 'import' — but NEVER overrides an existing unsubscribe or suppression (those are not a fresh
+ * explicit action by the person). Returns the outcome for an import summary.
+ */
+export async function importContact(opts: { email: string; name?: string; city?: string; postcode?: string; tags?: string[]; source: ConsentSource; actor?: Record<string, unknown> }): Promise<'imported' | 'updated' | 'skipped'> {
+  if (!supabaseAdmin) return 'skipped';
+  const email = opts.email.trim();
+  if (!email) return 'skipped';
+  const existing = await getContact(email);
+  if (existing && (existing.suppressed || existing.consent_status === 'unsubscribed')) return 'skipped';
+  const now = new Date().toISOString();
+  const row = {
+    email, name: opts.name ?? existing?.name ?? '', consent_status: 'subscribed' as const, consent_source: opts.source,
+    consent_at: now, confirmed_at: now, consent_text_version: MARKETING_CONSENT_VERSION,
+    city: opts.city ?? existing?.city ?? '', postcode: opts.postcode ?? existing?.postcode ?? '',
+    ...(opts.tags && opts.tags.length ? { tags: opts.tags } : {}),
+  };
+  if (existing) { await supabaseAdmin.from('marketing_contacts').update(row).eq('id', existing.id); }
+  else { await supabaseAdmin.from('marketing_contacts').insert(row); }
+  await logEvent(email, 'import', opts.source, '', MARKETING_CONSENT_VERSION, opts.actor);
+  return existing ? 'updated' : 'imported';
+}
+
 /** Current consent status for an e-mail (for the account page toggle). */
 export async function getConsentStatus(email: string): Promise<'none' | 'pending' | 'subscribed' | 'unsubscribed'> {
   const c = await getContact(email);

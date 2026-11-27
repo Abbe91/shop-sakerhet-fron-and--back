@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 const TABS = [
   { href: '/admin/kampanjer', label: 'Kampanjer' },
   { href: '/admin/kampanjer/prenumeranter', label: 'Prenumeranter' },
+  { href: '/admin/kampanjer/segment', label: 'Segment' },
   { href: '/admin/kampanjer/kalender', label: 'Kalender' },
 ];
 

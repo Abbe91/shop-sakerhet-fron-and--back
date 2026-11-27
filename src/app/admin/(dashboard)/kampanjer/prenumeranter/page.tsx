@@ -1,12 +1,14 @@
 import { Download, Users, MailCheck, MailX, Ban } from 'lucide-react';
 import { requireRole } from '@/lib/admin/auth';
 import { listSubscribers, getSubscriberCounts } from '@/lib/admin/subscribers';
+import { listSegments } from '@/lib/admin/segments';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Tabs from '@/components/admin/ui/Tabs';
 import StatCard from '@/components/admin/ui/StatCard';
 import DataTable, { Row } from '@/components/admin/ui/DataTable';
 import { Button } from '@/components/ui/button';
 import SubscriberControls from '@/components/admin/SubscriberControls';
+import ImportContacts from '@/components/admin/ImportContacts';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,12 +24,15 @@ const SOURCE: Record<string, string> = { checkout: 'Kassa', account: 'Konto', co
 const TABS = [
   { href: '/admin/kampanjer', label: 'Kampanjer' },
   { href: '/admin/kampanjer/prenumeranter', label: 'Prenumeranter' },
+  { href: '/admin/kampanjer/segment', label: 'Segment' },
   { href: '/admin/kampanjer/kalender', label: 'Kalender' },
 ];
 
 export default async function AdminSubscribers({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   await requireRole(['owner', 'admin', 'support']);
-  const f = { status: searchParams.status ?? 'all', type: searchParams.type ?? 'all', source: searchParams.source ?? 'all', q: searchParams.q };
+  const segments = await listSegments();
+  const segment = searchParams.segment ? segments.find((s) => s.id === searchParams.segment) : undefined;
+  const f = { status: searchParams.status ?? 'all', type: searchParams.type ?? 'all', source: searchParams.source ?? 'all', q: searchParams.q, criteria: segment?.criteria };
   const [rows, counts] = await Promise.all([listSubscribers(f), getSubscriberCounts()]);
 
   return (
@@ -54,8 +59,14 @@ export default async function AdminSubscribers({ searchParams }: { searchParams:
         <select name="source" defaultValue={f.source} className={field}>
           <option value="all">Alla källor</option><option value="checkout">Kassa</option><option value="footer">Sidfot</option><option value="consultation">Rådgivning</option><option value="account">Konto</option><option value="import">Import</option>
         </select>
+        <select name="segment" defaultValue={searchParams.segment ?? ''} className={field}>
+          <option value="">Alla segment</option>
+          {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
         <Button type="submit" variant="outline" size="sm">Filtrera</Button>
       </form>
+
+      <ImportContacts />
 
       <DataTable
         columns={[{ label: 'Kontakt' }, { label: 'Status' }, { label: 'Källa', className: 'hidden md:table-cell' }, { label: 'Taggar', className: 'hidden lg:table-cell' }, { label: 'Ordrar', align: 'right', className: 'hidden lg:table-cell' }, { label: '', align: 'right' }]}
