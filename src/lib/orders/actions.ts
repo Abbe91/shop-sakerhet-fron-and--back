@@ -12,6 +12,7 @@ import { computeCheckout } from './compute.server';
 import { incrementDiscountUsage } from './discounts.server';
 import { getInvoiceEligibility } from './invoiceEligibility';
 import { ensureOrderDocument } from '@/lib/billing/documents';
+import { recordConsent } from '@/lib/marketing/consent';
 import type { CheckoutPreview, CreateOrderResult } from './actionTypes';
 
 function clientIp(): string {
@@ -179,6 +180,15 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
 
   // Count the redemption once the order is committed.
   if (c.appliedDiscount) await incrementDiscountUsage(c.appliedDiscount.id);
+
+  // Explicit marketing consent (unchecked box ticked at checkout) — best-effort, proof-logged.
+  if (d.marketingConsent) {
+    await recordConsent({
+      email: d.email, name: d.name, source: 'checkout', ip: clientIp(),
+      customerId: (customer as { id: string } | null)?.id ?? null,
+      city: d.deliveryAddress.city, postcode: d.deliveryAddress.postcode,
+    });
+  }
 
   // Order-received + admin emails (best-effort, logged to email_messages).
   try {

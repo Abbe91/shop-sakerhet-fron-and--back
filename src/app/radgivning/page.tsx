@@ -54,6 +54,7 @@ export default function RadgivningPage() {
       preferredContactTime: String(fd.get('time') ?? ''),
       note: String(fd.get('note') ?? ''),
       photoPath,
+      marketingConsent: fd.get('marketingConsent') === 'on',
     });
     setPending(false);
     if (result.ok) {
@@ -103,6 +104,11 @@ export default function RadgivningPage() {
           <textarea name="note" rows={4} className={field} placeholder="Beskriv din situation, fönstret, väggen m.m." /></label>
         <label className="block"><span className="text-xs text-muted-foreground">Foto på fönstret/väggen (valfritt, JPEG/PNG/WebP, max 5 MB)</span>
           <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="block w-full text-sm text-muted-foreground mt-1 file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:text-white" /></label>
+
+        <label className="flex items-start gap-2 text-sm text-muted-foreground">
+          <input type="checkbox" name="marketingConsent" className="mt-1" />
+          <span>Ja, jag vill få erbjudanden och nyheter från Säkerhetab via e-post. (Frivilligt.)</span>
+        </label>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
         <Button type="submit" size="lg" disabled={pending}>

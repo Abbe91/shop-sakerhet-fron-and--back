@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
-  LayoutDashboard, Package, MessageSquare, Users, Receipt, Factory, Tags, Truck,
+  LayoutDashboard, Package, MessageSquare, Users, Megaphone, Receipt, Factory, Tags, Truck,
   ImageIcon, Mail, Plug, Settings, Shield, ScrollText, ChevronsLeft, Menu, X, type LucideIcon,
 } from 'lucide-react';
 import AdminSignOut from '@/components/admin/AdminSignOut';
@@ -21,6 +21,7 @@ const GROUPS: Group[] = [
     { href: '/admin/production', label: 'Produktion', icon: Factory, prodOnly: true },
     { href: '/admin/quotes', label: 'Rådgivning & offerter', icon: MessageSquare, badge: 'quotes' },
     { href: '/admin/customers', label: 'Kunder', icon: Users },
+    { href: '/admin/kampanjer', label: 'Kampanjer', icon: Megaphone },
     { href: '/admin/pricing', label: 'Modeller & priser', icon: Tags },
     { href: '/admin/invoices', label: 'Fakturor & betalningar', icon: Receipt },
     { href: '/admin/shipping', label: 'Frakt & rabatter', icon: Truck },

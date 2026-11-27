@@ -39,6 +39,11 @@ export const ACTION_LABEL: Record<string, string> = {
   'crm.send_email': 'E-post skickad till kund',
   'settings.company': 'Företagsuppgifter ändrade',
   'settings.installation': 'Monteringsinställningar ändrade',
+  'marketing.soft_optin': 'Mjuk opt-in ändrad',
+  'marketing.unsubscribe': 'Kontakt avregistrerad',
+  'marketing.suppress': 'Kontakt spärrad',
+  'marketing.set_tags': 'Taggar ändrade',
+  'marketing.delete_contact': 'Kontakt borttagen',
   'user.create': 'Användare skapad',
   'user.set_role': 'Roll ändrad',
   'user.set_active': 'Användare aktiverad/inaktiverad',
@@ -49,6 +54,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   orders: 'Order', quotes: 'Offert', customers: 'Kund', crm_interactions: 'CRM',
   email_templates: 'E-postmall', media: 'Media', shipping_rules: 'Frakt', discount_codes: 'Rabatt',
   price_settings: 'Pris', thickness_prices: 'Pris', extras: 'Tillägg', settings: 'Inställning', admin_users: 'Användare',
+  marketing_contacts: 'Prenumerant',
 };
 
 /** Filter tabs → the entities they cover (DB-filterable via .in). */
@@ -59,6 +65,7 @@ export const AUDIT_TABS: { value: string; label: string; entities?: string[] }[]
   { value: 'customers', label: 'Kunder & CRM', entities: ['customers', 'crm_interactions'] },
   { value: 'commerce', label: 'Frakt & rabatter', entities: ['shipping_rules', 'discount_codes'] },
   { value: 'content', label: 'E-post & media', entities: ['email_templates', 'media'] },
+  { value: 'marketing', label: 'Kampanjer', entities: ['marketing_contacts'] },
   { value: 'settings', label: 'Inställningar', entities: ['settings'] },
   { value: 'users', label: 'Användare', entities: ['admin_users'] },
 ];

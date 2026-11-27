@@ -11,6 +11,7 @@ export const consultationSchema = z.object({
   note: z.string().trim().max(5000).default(''),
   /** Storage path in the private consultation-uploads bucket (optional). */
   photoPath: z.string().trim().max(300).default(''),
+  marketingConsent: z.boolean().default(false),
 });
 
 export type ConsultationInput = z.infer<typeof consultationSchema>;

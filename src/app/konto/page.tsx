@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import SignOutButton from '@/components/account/SignOutButton';
+import NewsletterToggle from '@/components/account/NewsletterToggle';
 import { getSessionUser, getMyOrders } from '@/lib/account/queries';
+import { getConsentStatus } from '@/lib/marketing/consent';
 import { ORDER_STATUS_LABEL_SV } from '@/lib/orders/labels';
 import { formatKronor } from '@/lib/money';
 
@@ -16,6 +18,7 @@ export default async function KontoPage() {
   if (!user) redirect('/konto/logga-in');
 
   const orders = await getMyOrders(user.email);
+  const consent = await getConsentStatus(user.email);
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-20">
@@ -54,6 +57,10 @@ export default async function KontoPage() {
           ))}
         </ul>
       )}
+
+      <div className="mt-10">
+        <NewsletterToggle subscribed={consent === 'subscribed'} />
+      </div>
     </div>
   );
 }

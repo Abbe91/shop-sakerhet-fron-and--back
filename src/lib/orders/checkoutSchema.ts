@@ -45,6 +45,7 @@ export const checkoutSchema = z
     deliveryAddress: addressSchema,
     wantsInstallation: z.boolean().default(false),
     discountCode: z.string().trim().max(40).default(''),
+    marketingConsent: z.boolean().default(false),
     paymentMethod: z.enum(['online', 'invoice']).default('online'),
     specConfirmed: z.literal(true, {
       errorMap: () => ({ message: 'Du måste bekräfta att du kontrollerat måtten och godkänner specifikationen' }),

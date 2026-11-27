@@ -9,6 +9,7 @@ import { loadCoefficients } from '@/lib/pricing/loadCoefficients.server';
 import { computePrice } from '@/lib/pricing/calculate';
 import { consultationSchema } from './schema';
 import type { ConsultationResult } from './schema';
+import { recordConsent } from '@/lib/marketing/consent';
 
 function clientIp(): string {
   const h = headers();
@@ -69,6 +70,8 @@ export async function submitConsultation(input: unknown): Promise<ConsultationRe
     config: { ...c, modelName: d.modelName },
     quantity: c.quantity,
   });
+
+  if (d.marketingConsent) await recordConsent({ email: d.email, name: d.name, source: 'consultation', ip: clientIp() });
 
   // Emails (best-effort, logged to email_messages).
   try {

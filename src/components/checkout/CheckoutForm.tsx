@@ -125,6 +125,7 @@ export default function CheckoutForm() {
       },
       wantsInstallation,
       discountCode: appliedCode,
+      marketingConsent: fd.get('marketingConsent') === 'on',
       paymentMethod: customerType === 'business' && invoice.eligible ? paymentMethod : 'online',
       specConfirmed: fd.get('specConfirmed') === 'on',
       termsAccepted: fd.get('terms') === 'on',
@@ -265,6 +266,10 @@ export default function CheckoutForm() {
           <label className="flex items-start gap-2 text-sm text-gray-300">
             <input type="checkbox" name="angerratt" className="mt-1" required />
             <span>Jag förstår att måttbeställda galler är specialtillverkade och <strong className="text-gray-200">inte omfattas av 14 dagars ångerrätt</strong> (Distansavtalslagen 2 kap. 11 § p.3).</span>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-gray-300">
+            <input type="checkbox" name="marketingConsent" className="mt-1" />
+            <span>Ja, jag vill få erbjudanden och nyheter från Säkerhetab via e-post. (Frivilligt — du kan avregistrera dig när som helst.)</span>
           </label>
         </section>
       </div>

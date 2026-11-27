@@ -4,6 +4,7 @@ import { Mail, Phone, ExternalLink } from 'lucide-react';
 import { getTranslations } from '@/lib/i18n';
 import { phoneHref, phoneDisplay, email } from '@/lib/contact';
 import { company } from '@/lib/config/company';
+import NewsletterSignup from '@/components/NewsletterSignup';
 
 export default function Footer() {
   const t = getTranslations('sv');
@@ -110,6 +111,10 @@ export default function Footer() {
               </p>
             </div>
           </div>
+        </div>
+
+        <div className="mt-12 pt-8 border-t border-white/5 max-w-md">
+          <NewsletterSignup />
         </div>
 
         <div className="mt-12 pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
