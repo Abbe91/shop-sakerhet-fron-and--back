@@ -7,6 +7,7 @@ import { logAudit } from './audit';
 import { canTransition, isOrderStatus, type OrderStatus } from '@/lib/orders/stateMachine';
 import { markOrderPaid } from '@/lib/orders/payment.server';
 import { getCheckoutSessionStatus } from '@/lib/integrations/payment/stripe';
+import { methodFromStripeType } from '@/lib/billing/paymentMethod';
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -79,13 +80,37 @@ export async function syncPaymentWithStripe(orderId: string): Promise<Result> {
   const status = await getCheckoutSessionStatus(pay.external_ref);
   if (!status) return { ok: false, error: 'Kunde inte hämta status från Stripe.' };
 
+  // Persist what Stripe knows about the attempt (method, fee, PaymentIntent) regardless of outcome.
+  const patch: Record<string, unknown> = {};
+  if (status.method) patch.method = methodFromStripeType(status.method);
+  if (status.feeOre) patch.fee_ore = status.feeOre;
+  if (status.piId) patch.stripe_pi = status.piId;
+  if (Object.keys(patch).length) {
+    await supabaseAdmin.from('payments').update(patch).eq('order_id', orderId).eq('provider', 'stripe').eq('external_ref', pay.external_ref);
+  }
+
   if (status.paymentStatus === 'paid' || status.intentStatus === 'succeeded') {
     await markOrderPaid(orderId);
-    await logAudit(admin, 'order.sync_payment', 'orders', orderId, { ...status, result: 'paid' });
+    await logAudit(admin, 'order.sync_payment', 'orders', orderId, { method: status.method, feeOre: status.feeOre, result: 'paid' });
     return { ok: true };
   }
-  await logAudit(admin, 'order.sync_payment', 'orders', orderId, { ...status, result: 'not_paid' });
+  await logAudit(admin, 'order.sync_payment', 'orders', orderId, { paymentStatus: status.paymentStatus, intentStatus: status.intentStatus, result: 'not_paid' });
   return { ok: false, error: `Stripe-status: betalning ${status.paymentStatus}${status.intentStatus ? ` / ${status.intentStatus}` : ''}.` };
+}
+
+/** Sync every pending Stripe payment with Stripe (recover missed webhooks in bulk). */
+export async function syncAllPendingStripe(): Promise<{ ok: true; synced: number; paid: number } | { ok: false; error: string }> {
+  const admin = await getAdminUser();
+  if (!admin || !supabaseAdmin) return { ok: false, error: 'Behörighet saknas.' };
+  const { data } = await supabaseAdmin.from('payments').select('order_id').eq('provider', 'stripe').eq('status', 'pending').limit(500);
+  const ids = [...new Set(((data ?? []) as { order_id: string }[]).map((p) => p.order_id))];
+  let paid = 0;
+  for (const id of ids) {
+    const r = await syncPaymentWithStripe(id);
+    if (r.ok) paid += 1;
+  }
+  revalidatePath('/admin/invoices');
+  return { ok: true, synced: ids.length, paid };
 }
 
 /** Append an internal admin note to the order. */

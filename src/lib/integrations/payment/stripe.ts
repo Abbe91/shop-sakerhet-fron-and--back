@@ -79,14 +79,32 @@ export const stripeProvider: PaymentProvider = {
  * admin "sync payment" action to recover from a missed/failed webhook. Returns the session's
  * payment_status ('paid' | 'unpaid' | 'no_payment_required') and the PaymentIntent status.
  */
-export async function getCheckoutSessionStatus(sessionId: string): Promise<{ paymentStatus: string; intentStatus: string | null } | null> {
+export interface StripeSessionStatus {
+  paymentStatus: string;
+  intentStatus: string | null;
+  /** PaymentIntent id (for dashboard links / refunds). */
+  piId: string | null;
+  /** Stripe payment_method_details.type for the charge (card/klarna/swish), when available. */
+  method: string | null;
+  /** Provider fee in öre, when the balance transaction is available. */
+  feeOre: number;
+}
+
+export async function getCheckoutSessionStatus(sessionId: string): Promise<StripeSessionStatus | null> {
   const stripe = stripeClient();
   if (!stripe) return null;
   try {
-    const s = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['payment_intent'] });
+    const s = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['payment_intent.latest_charge.balance_transaction'] });
     const pi = s.payment_intent;
-    const intentStatus = pi && typeof pi !== 'string' ? pi.status : null;
-    return { paymentStatus: s.payment_status, intentStatus };
+    if (!pi || typeof pi === 'string') {
+      return { paymentStatus: s.payment_status, intentStatus: null, piId: null, method: null, feeOre: 0 };
+    }
+    const charge = pi.latest_charge;
+    const chargeObj = charge && typeof charge !== 'string' ? charge : null;
+    const method = chargeObj?.payment_method_details?.type ?? null;
+    const bt = chargeObj?.balance_transaction;
+    const feeOre = bt && typeof bt !== 'string' ? bt.fee : 0;
+    return { paymentStatus: s.payment_status, intentStatus: pi.status, piId: pi.id, method, feeOre };
   } catch {
     return null;
   }

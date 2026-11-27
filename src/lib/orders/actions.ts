@@ -11,6 +11,7 @@ import { checkoutSchema, checkoutItemSchema } from './checkoutSchema';
 import { computeCheckout } from './compute.server';
 import { incrementDiscountUsage } from './discounts.server';
 import { getInvoiceEligibility } from './invoiceEligibility';
+import { ensureOrderDocument } from '@/lib/billing/documents';
 import type { CheckoutPreview, CreateOrderResult } from './actionTypes';
 
 function clientIp(): string {
@@ -195,24 +196,29 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
 
   // Payment init. Order is marked paid ONLY by the Stripe webhook, never here.
   const init = { amountOre: c.totals.totalOre, orderNumber: o.order_number, customerEmail: d.email };
+  let result: CreateOrderResult = { ok: true, orderNumber: o.order_number };
   try {
     // Invoice is only honoured for business customers the admin has approved (invoice_enabled).
     // Re-verified server-side — a tampered client choice falls through to online payment.
     if (d.paymentMethod === 'invoice' && d.customerType === 'business' && (await getInvoiceEligibility(d.email)).eligible) {
       const provider = await getPaymentProviderFor('business');
       const r = await provider.createPayment(o.id, init);
-      return { ok: true, orderNumber: o.order_number, instructions: r.instructions };
-    }
-    if (stripeConfigured()) {
+      result = { ok: true, orderNumber: o.order_number, instructions: r.instructions };
+    } else if (stripeConfigured()) {
       const r = await getOnlineProvider().createPayment(o.id, init);
-      return { ok: true, orderNumber: o.order_number, redirectUrl: r.redirectUrl };
+      result = { ok: true, orderNumber: o.order_number, redirectUrl: r.redirectUrl };
+    } else {
+      // No Stripe keys yet (dev) → manual bank-transfer instructions so the flow still completes.
+      const provider = await getPaymentProviderFor('private');
+      const r = await provider.createPayment(o.id, init);
+      result = { ok: true, orderNumber: o.order_number, instructions: r.instructions };
     }
-    // No Stripe keys yet (dev) → manual bank-transfer instructions so the flow still completes.
-    const provider = await getPaymentProviderFor('private');
-    const r = await provider.createPayment(o.id, init);
-    return { ok: true, orderNumber: o.order_number, instructions: r.instructions };
   } catch {
     // Order exists in awaiting_payment; customer can retry payment from the order page.
-    return { ok: true, orderNumber: o.order_number };
   }
+
+  // Every order gets a numbered document (kvitto/faktura) at placement. The payment row now
+  // exists (inserted above), so the document picks the right kind/method. Best-effort.
+  try { await ensureOrderDocument(o.id); } catch { /* document is also backfillable in admin */ }
+  return result;
 }

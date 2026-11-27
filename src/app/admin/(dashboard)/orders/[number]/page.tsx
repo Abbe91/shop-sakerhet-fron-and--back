@@ -2,13 +2,16 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getAdminUser } from '@/lib/admin/auth';
 import { getAdminOrderDetail } from '@/lib/admin/queries';
+import { FileText, ExternalLink } from 'lucide-react';
 import OrderActions from '@/components/admin/OrderActions';
 import RefundControl from '@/components/admin/RefundControl';
-import { CreateInvoiceButton } from '@/components/admin/InvoiceControls';
+import { MarkPaidButton } from '@/components/admin/BillingControls';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import Panel from '@/components/admin/ui/Panel';
 import StatusBadge from '@/components/admin/ui/StatusBadge';
 import Money from '@/components/admin/ui/Money';
+import { getOrderBilling } from '@/lib/admin/billing';
+import { billingStatusLabel } from '@/lib/billing/billingStatus';
 import { allowedTransitions } from '@/lib/orders/stateMachine';
 import { ORDER_STATUS_LABEL_SV } from '@/lib/orders/labels';
 
@@ -20,6 +23,7 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
 
   const o = await getAdminOrderDetail(params.number);
   if (!o) notFound();
+  const billing = isProduction ? null : await getOrderBilling(o.id);
 
   const configRow = (label: string, value: unknown) =>
     value != null && value !== '' && value !== false ? (
@@ -112,9 +116,32 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
                   <div className="text-muted-foreground capitalize">{o.type}</div>
                 </div>
                 {o.specConfirmedAt && <p className="text-[11px] text-primary mt-2">Mått bekräftade {new Date(o.specConfirmedAt).toLocaleDateString('sv-SE')}</p>}
+              </Panel>
+
+              <Panel title="Dokument & betalning">
+                {billing ? (
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">{billing.kind === 'invoice' ? 'Faktura' : 'Kvitto'}</span>
+                      <a href={`/admin/invoices/${billing.docId}/pdf`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 font-mono text-xs"><FileText className="w-3.5 h-3.5" /> {billing.invoiceNumber}</a>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Betalstatus</span>
+                      <span className="text-gray-200">{billingStatusLabel(billing.status)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Betalsätt</span>
+                      <span className="text-gray-200">{billing.methodLabel}</span>
+                    </div>
+                    {billing.dueDate && <div className="flex items-center justify-between"><span className="text-muted-foreground">Förfallodatum</span><span className="text-gray-200">{billing.dueDate}</span></div>}
+                    {billing.paidAt && <div className="flex items-center justify-between"><span className="text-muted-foreground">Betald</span><span className="text-gray-200">{billing.paidAt.slice(0, 10)}</span></div>}
+                    {billing.stripeUrl && <a href={billing.stripeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline"><ExternalLink className="w-3.5 h-3.5" /> Visa i Stripe</a>}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Inget dokument. Backfilla i Fakturor & betalningar.</p>
+                )}
                 {o.payments.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-border space-y-1">
-                    <h3 className="text-xs uppercase text-muted-foreground">Betalning</h3>
                     {o.payments.map((p, i) => (
                       <div key={i} className="flex items-center justify-between text-xs text-gray-300">
                         <span>{p.provider}</span><StatusBadge kind="payment" status={p.status} />
@@ -127,7 +154,7 @@ export default async function AdminOrderDetail({ params }: { params: { number: s
               <Panel title="Åtgärder">
                 <OrderActions orderId={o.id} status={o.status} allowed={[...allowedTransitions(o.status)]} />
                 <div className="mt-4 pt-4 border-t border-border space-y-3">
-                  <CreateInvoiceButton orderId={o.id} />
+                  {['awaiting_payment', 'invoiced', 'placed'].includes(o.status) && <MarkPaidButton orderId={o.id} />}
                   {o.payments.some((p) => p.status === 'succeeded') && <RefundControl orderId={o.id} totalOre={o.totalOre} />}
                 </div>
               </Panel>

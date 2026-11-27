@@ -18,15 +18,17 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   const { data: s } = supabaseAdmin
     ? await supabaseAdmin.from('settings').select('value').eq('key', 'company').maybeSingle()
     : { data: null };
-  const v = (s as { value: { legalName?: string; orgNumber?: string; vatRate?: number } } | null)?.value;
+  const v = (s as { value: { legalName?: string; orgNumber?: string; vatRate?: number; bankgiro?: string } } | null)?.value;
 
   const pdf = await generateInvoicePdf(inv, {
     name: v?.legalName || company.legalName,
     orgNumber: v?.orgNumber || company.orgNumber,
     vatRate: v?.vatRate ?? company.vatRate,
+    bankgiro: v?.bankgiro || company.bankgiro,
   });
 
+  const prefix = inv.kind === 'receipt' ? 'kvitto' : 'faktura';
   return new NextResponse(Buffer.from(pdf), {
-    headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="faktura-${inv.invoiceNumber}.pdf"` },
+    headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${prefix}-${inv.invoiceNumber}.pdf"` },
   });
 }

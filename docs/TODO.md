@@ -73,7 +73,7 @@ deferred, derived, or needing the owner's confirmation.
 
 ## Accounting export
 
-- [ ] **SIE4 export** (bokföring) — the admin invoices section exports CSV now. SIE4 requires
-  the company's BAS chart-of-accounts numbers (e.g. 1930 bank, 3001 försäljning, 2611 utg. moms)
-  which are owner/accountant-specific — not invented here. Provide the account numbers (or the
-  accountant's mapping) and I'll generate the SIE4 `#VER` entries. _(owner/accountant)_
+- [x] **SIE4 export — DONE (2026-11-27).** `/admin/invoices/sie4?from&to` generates SIE4 (#VER per
+  document) using BAS-standard **default** accounts: 1930 bank, 1510 kundfordringar, 3001 försäljning
+  25%, 2611 utg. moms 25% (`src/lib/admin/sie4.ts`). _Owner/accountant: confirm these accounts and/or
+  provide a custom mapping — then make them a Settings field so SIE4 uses your real chart of accounts._

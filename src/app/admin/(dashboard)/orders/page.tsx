@@ -5,8 +5,20 @@ import Tabs from '@/components/admin/ui/Tabs';
 import DataTable, { Row } from '@/components/admin/ui/DataTable';
 import StatusBadge from '@/components/admin/ui/StatusBadge';
 import Money from '@/components/admin/ui/Money';
+import { billingStatusLabel, type BillingStatus } from '@/lib/billing/billingStatus';
 
 export const dynamic = 'force-dynamic';
+
+const BILLING_HUE: Record<BillingStatus, string> = {
+  paid: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  unpaid: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  overdue: 'bg-red-500/15 text-red-300 border-red-500/30',
+  refunded: 'bg-white/10 text-gray-300 border-white/15',
+  partial: 'bg-white/10 text-gray-300 border-white/15',
+};
+function BillingStatusPill({ status }: { status: BillingStatus }) {
+  return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${BILLING_HUE[status]}`}>{billingStatusLabel(status)}</span>;
+}
 
 const TABS: { value: string; label: string }[] = [
   { value: 'all', label: 'Alla' },
@@ -36,7 +48,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: { st
       </form>
 
       <DataTable
-        columns={[{ label: 'Order' }, { label: 'Kund', className: 'hidden sm:table-cell' }, { label: 'Datum', className: 'hidden md:table-cell' }, { label: 'Status' }, { label: 'Belopp', align: 'right' }]}
+        columns={[{ label: 'Order' }, { label: 'Kund', className: 'hidden sm:table-cell' }, { label: 'Datum', className: 'hidden lg:table-cell' }, { label: 'Status' }, { label: 'Betalning', className: 'hidden md:table-cell' }, { label: 'Betalsätt', className: 'hidden lg:table-cell' }, { label: 'Belopp', align: 'right' }]}
         isEmpty={orders.length === 0}
         empty="Inga ordrar matchar."
       >
@@ -44,8 +56,10 @@ export default async function AdminOrders({ searchParams }: { searchParams: { st
           <Row key={o.orderNumber}>
             <td className="px-4 py-2.5"><Link href={`/admin/orders/${o.orderNumber}`} className="font-mono text-white hover:text-primary">{o.orderNumber}</Link></td>
             <td className="px-4 py-2.5 text-gray-300 hidden sm:table-cell">{o.customerName || '—'}</td>
-            <td className="px-4 py-2.5 text-muted-foreground hidden md:table-cell">{o.placedAt ? new Date(o.placedAt).toISOString().slice(0, 10) : '—'}</td>
+            <td className="px-4 py-2.5 text-muted-foreground hidden lg:table-cell">{o.placedAt ? new Date(o.placedAt).toISOString().slice(0, 10) : '—'}</td>
             <td className="px-4 py-2.5"><StatusBadge kind="order" status={o.status} /></td>
+            <td className="px-4 py-2.5 hidden md:table-cell"><BillingStatusPill status={o.billingStatus} /></td>
+            <td className="px-4 py-2.5 text-gray-300 hidden lg:table-cell">{o.methodLabel}</td>
             <td className="px-4 py-2.5 text-right text-white"><Money ore={o.totalOre} /></td>
           </Row>
         ))}

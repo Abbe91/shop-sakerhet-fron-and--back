@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { oreToKronor } from '@/lib/money';
+import { paymentMethodLabel } from '@/lib/billing/paymentMethod';
 import type { InvoicePdfData } from '@/lib/admin/invoices';
 
 function kr(ore: number): string {
@@ -8,8 +9,9 @@ function kr(ore: number): string {
 
 export async function generateInvoicePdf(
   inv: InvoicePdfData,
-  seller: { name: string; orgNumber: string; vatRate: number },
+  seller: { name: string; orgNumber: string; vatRate: number; bankgiro?: string },
 ): Promise<Uint8Array> {
+  const isReceipt = inv.kind === 'receipt';
   const doc = await PDFDocument.create();
   const page = doc.addPage([595.28, 841.89]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -22,14 +24,21 @@ export async function generateInvoicePdf(
   text(seller.name, left, 18, bold);
   y -= 16;
   if (seller.orgNumber) { text(`Org.nr: ${seller.orgNumber}`, left, 9, font, rgb(0.4, 0.4, 0.4)); }
-  // Invoice meta (right side)
-  page.drawText('FAKTURA', { x: 400, y: height - 60, size: 16, font: bold });
+  // Document meta (right side)
+  page.drawText(isReceipt ? 'KVITTO' : 'FAKTURA', { x: 400, y: height - 60, size: 16, font: bold });
 
   y -= 30;
-  text(`Fakturanummer: ${inv.invoiceNumber}`, left);
+  text(`${isReceipt ? 'Kvittonummer' : 'Fakturanummer'}: ${inv.invoiceNumber}`, left);
   y -= 14; text(`Order: ${inv.orderNumber}`, left);
-  y -= 14; text(`Fakturadatum: ${inv.createdAt.slice(0, 10)}`, left);
-  y -= 14; text(`Förfallodatum: ${inv.dueDate ?? '-'}`, left);
+  y -= 14; text(`Datum: ${inv.createdAt.slice(0, 10)}`, left);
+  if (isReceipt) {
+    y -= 14; text(`Betalsätt: ${paymentMethodLabel(inv.paymentMethod)}`, left);
+    y -= 14; text('Status: Betald', left);
+  } else {
+    y -= 14; text(`Förfallodatum: ${inv.dueDate ?? '-'}`, left);
+    if (inv.ocr) { y -= 14; text(`OCR: ${inv.ocr}`, left); }
+    if (seller.bankgiro) { y -= 14; text(`Bankgiro: ${seller.bankgiro}`, left); }
+  }
   y -= 24;
 
   text('Fakturamottagare:', left, 10, bold);
@@ -55,9 +64,14 @@ export async function generateInvoicePdf(
   const totalRow = (label: string, ore: number, b = false) => { text(label, 330, 10, b ? bold : font); text(kr(ore), 460, 10, b ? bold : font); y -= 15; };
   totalRow('Netto (exkl. moms)', inv.exMomsOre);
   totalRow(`Moms (${Math.round(seller.vatRate * 100)} %)`, inv.vatOre);
-  totalRow('Att betala', inv.totalOre, true);
+  totalRow(isReceipt ? 'Betalt' : 'Att betala', inv.totalOre, true);
 
   y -= 28;
-  text('Betalningsvillkor: 30 dagar netto. Måttbeställda varor omfattas inte av ångerrätten.', left, 9, font, rgb(0.4, 0.4, 0.4));
+  text(
+    isReceipt
+      ? 'Tack för ditt köp! Måttbeställda varor omfattas inte av ångerrätten.'
+      : 'Betalningsvillkor: 30 dagar netto. Måttbeställda varor omfattas inte av ångerrätten.',
+    left, 9, font, rgb(0.4, 0.4, 0.4),
+  );
   return doc.save();
 }

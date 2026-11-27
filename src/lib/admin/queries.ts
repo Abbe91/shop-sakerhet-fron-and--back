@@ -2,6 +2,8 @@ import 'server-only';
 
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { OrderStatus } from '@/lib/orders/stateMachine';
+import { deriveBillingStatus, type BillingStatus } from '@/lib/billing/billingStatus';
+import { paymentMethodLabel, defaultMethodFor } from '@/lib/billing/paymentMethod';
 
 const PAID_STATUSES: OrderStatus[] = ['paid', 'in_production', 'ready_to_ship', 'shipped', 'delivered', 'completed'];
 const ACTION_STATUSES: OrderStatus[] = ['awaiting_payment', 'in_production', 'ready_to_ship'];
@@ -59,27 +61,55 @@ export interface AdminOrderSummary {
   customerName: string;
   totalOre: number;
   placedAt: string | null;
+  billingStatus: BillingStatus;
+  methodLabel: string;
 }
 
 export async function listOrders(opts: { status?: string; q?: string } = {}): Promise<AdminOrderSummary[]> {
   if (!supabaseAdmin) return [];
   let query = supabaseAdmin
     .from('orders')
-    .select('order_number, status, type, customer_snapshot, total_ore, placed_at, created_at')
+    .select('id, order_number, status, type, customer_snapshot, total_ore, placed_at, created_at')
     .order('created_at', { ascending: false })
     .limit(200);
   if (opts.status && opts.status !== 'all') query = query.eq('status', opts.status);
   if (opts.q) query = query.or(`order_number.ilike.%${opts.q}%,customer_snapshot->>email.ilike.%${opts.q}%`);
 
   const { data } = await query;
-  return ((data ?? []) as { order_number: string; status: OrderStatus; type: string; customer_snapshot: { name?: string }; total_ore: number; placed_at: string | null }[]).map((o) => ({
-    orderNumber: o.order_number,
-    status: o.status,
-    type: o.type,
-    customerName: o.customer_snapshot?.name ?? '',
-    totalOre: o.total_ore,
-    placedAt: o.placed_at,
-  }));
+  const rows = (data ?? []) as { id: string; order_number: string; status: OrderStatus; type: string; customer_snapshot: { name?: string }; total_ore: number; placed_at: string | null }[];
+  const ids = rows.map((r) => r.id);
+
+  // Payment + due-date info for billing status/method.
+  const payMap = new Map<string, { provider: string; method: string; statuses: string[] }>();
+  const dueMap = new Map<string, string | null>();
+  if (ids.length) {
+    const [{ data: pays }, { data: invs }] = await Promise.all([
+      supabaseAdmin.from('payments').select('order_id, provider, method, status, created_at').in('order_id', ids).order('created_at', { ascending: false }),
+      supabaseAdmin.from('invoices').select('order_id, due_date').in('order_id', ids),
+    ]);
+    for (const p of (pays ?? []) as { order_id: string; provider: string; method: string; status: string }[]) {
+      const cur = payMap.get(p.order_id) ?? { provider: '', method: '', statuses: [] };
+      if (!cur.provider) { cur.provider = p.provider; cur.method = p.method; }
+      cur.statuses.push(p.status);
+      payMap.set(p.order_id, cur);
+    }
+    for (const i of (invs ?? []) as { order_id: string; due_date: string | null }[]) dueMap.set(i.order_id, i.due_date);
+  }
+
+  return rows.map((o) => {
+    const pay = payMap.get(o.id);
+    const method = pay?.method || defaultMethodFor(pay?.provider ?? '', o.type);
+    return {
+      orderNumber: o.order_number,
+      status: o.status,
+      type: o.type,
+      customerName: o.customer_snapshot?.name ?? '',
+      totalOre: o.total_ore,
+      placedAt: o.placed_at,
+      billingStatus: deriveBillingStatus({ orderStatus: o.status, paymentStatuses: pay?.statuses ?? [], dueDate: dueMap.get(o.id) ?? null }),
+      methodLabel: paymentMethodLabel(method),
+    };
+  });
 }
 
 export interface AdminOrderDetail {

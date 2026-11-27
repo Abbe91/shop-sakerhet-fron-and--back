@@ -49,7 +49,10 @@ export async function listInvoices(): Promise<InvoiceRow[]> {
 
 export interface InvoicePdfData {
   invoiceNumber: string;
+  kind: string;
   status: string;
+  ocr: string;
+  paymentMethod: string;
   dueDate: string | null;
   createdAt: string;
   orderNumber: string;
@@ -64,12 +67,12 @@ export async function getInvoiceForPdf(id: string): Promise<InvoicePdfData | nul
   if (!supabaseAdmin) return null;
   const { data } = await supabaseAdmin
     .from('invoices')
-    .select('invoice_number, status, due_date, created_at, order_id, amount_ex_moms_ore, vat_ore, amount_total_ore, orders(order_number, customer_snapshot)')
+    .select('invoice_number, kind, status, ocr, payment_method, due_date, created_at, order_id, amount_ex_moms_ore, vat_ore, amount_total_ore, orders(order_number, customer_snapshot)')
     .eq('id', id)
     .maybeSingle();
   if (!data) return null;
   const inv = data as unknown as {
-    invoice_number: string; status: string; due_date: string | null; created_at: string; order_id: string;
+    invoice_number: string; kind: string; status: string; ocr: string; payment_method: string; due_date: string | null; created_at: string; order_id: string;
     amount_ex_moms_ore: number; vat_ore: number; amount_total_ore: number;
     orders: { order_number: string; customer_snapshot: Record<string, unknown> }[] | null;
   };
@@ -83,7 +86,10 @@ export async function getInvoiceForPdf(id: string): Promise<InvoicePdfData | nul
 
   return {
     invoiceNumber: inv.invoice_number,
+    kind: inv.kind,
     status: inv.status,
+    ocr: inv.ocr,
+    paymentMethod: inv.payment_method,
     dueDate: inv.due_date,
     createdAt: inv.created_at,
     orderNumber: order?.order_number ?? '',
