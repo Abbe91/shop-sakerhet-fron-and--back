@@ -19,6 +19,7 @@ export interface SubscriberRow {
   ordersCount: number;
   lastOrderAt: string | null;
   hasConsultation: boolean;
+  unsubscribeToken: string;
 }
 
 export interface SubscriberFilters { status?: string; type?: string; source?: string; q?: string; criteria?: SegmentCriteria }
@@ -36,10 +37,10 @@ export async function listSubscribers(f: SubscriberFilters = {}): Promise<Subscr
 
   const { data } = await supabaseAdmin
     .from('marketing_contacts')
-    .select('id, email, name, consent_status, consent_source, consent_at, soft_optin, suppressed, tags, city, postcode')
+    .select('id, email, name, consent_status, consent_source, consent_at, soft_optin, suppressed, tags, city, postcode, unsubscribe_token')
     .order('created_at', { ascending: false })
     .limit(5000);
-  const contacts = (data ?? []) as { id: string; email: string; name: string; consent_status: string; consent_source: string; consent_at: string | null; soft_optin: boolean; suppressed: boolean; tags: string[]; city: string; postcode: string }[];
+  const contacts = (data ?? []) as { id: string; email: string; name: string; consent_status: string; consent_source: string; consent_at: string | null; soft_optin: boolean; suppressed: boolean; tags: string[]; city: string; postcode: string; unsubscribe_token: string }[];
 
   // Order stats + customer type, and consultation flag, per e-mail.
   const [{ data: orders }, { data: consults }] = await Promise.all([
@@ -66,6 +67,7 @@ export async function listSubscribers(f: SubscriberFilters = {}): Promise<Subscr
       consentAt: c.consent_at, softOptin: c.soft_optin, suppressed: c.suppressed, tags: c.tags ?? [],
       type: s?.type ?? 'private', city: c.city, postcode: c.postcode,
       ordersCount: s?.count ?? 0, lastOrderAt: s?.last ?? null, hasConsultation: consultEmails.has(key),
+      unsubscribeToken: c.unsubscribe_token,
     };
   });
 

@@ -18,6 +18,7 @@ export function createResendProvider(apiKey: string, from: string): EmailProvide
             subject: msg.subject,
             text: msg.text,
             html: msg.html,
+            ...(msg.headers ? { headers: msg.headers } : {}),
           }),
         });
         if (!res.ok) return { ok: false, error: `Resend ${res.status}` };

@@ -3,6 +3,8 @@ export interface EmailMessage {
   subject: string;
   text: string;
   html?: string;
+  /** Extra headers, e.g. List-Unsubscribe for campaigns. */
+  headers?: Record<string, string>;
 }
 
 export interface EmailProvider {
