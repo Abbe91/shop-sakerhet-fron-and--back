@@ -26,33 +26,64 @@ export default function HomePage() {
       {/* Hero */}
       <section className="relative min-h-screen flex items-center overflow-hidden bg-background">
         <div
-          className="absolute bottom-0 right-0 w-[600px] h-[600px] pointer-events-none"
-          style={{ background: 'radial-gradient(circle at 80% 80%, hsl(356 85% 41% / 0.18) 0%, transparent 65%)' }}
+          className="absolute bottom-0 right-0 w-[700px] h-[700px] pointer-events-none"
+          style={{ background: 'radial-gradient(circle at 80% 80%, hsl(356 85% 41% / 0.20) 0%, transparent 65%)' }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none opacity-[0.04]"
+          style={{ backgroundImage: 'linear-gradient(hsl(0 0% 100% / 0.6) 1px, transparent 1px), linear-gradient(90deg, hsl(0 0% 100% / 0.6) 1px, transparent 1px)', backgroundSize: '64px 64px' }}
         />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-28 w-full">
-          <div className="max-w-3xl">
-            <div className="flex items-center gap-3 mb-8">
-              <div className="h-px w-10 bg-primary" />
-              <span className="text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground">
-                {t.hero.eyebrow}
-              </span>
+          <div className="grid lg:grid-cols-2 gap-12 lg:gap-8 items-center">
+            <div className="max-w-xl">
+              <div className="flex items-center gap-3 mb-8">
+                <div className="h-px w-10 bg-primary" />
+                <span className="text-xs font-bold uppercase tracking-[0.3em] text-muted-foreground">
+                  {t.hero.eyebrow}
+                </span>
+              </div>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-[1.05] mb-6">
+                {t.hero.title}
+              </h1>
+              <p className="text-muted-foreground text-lg leading-relaxed mb-10">
+                {t.hero.subtitle}
+              </p>
+              <div className="flex flex-wrap gap-4">
+                <Button asChild size="lg">
+                  <Link href="/konfigurator">
+                    {t.hero.ctaConfigure}
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </Button>
+                <Button asChild size="lg" variant="outline">
+                  <Link href="/modeller">{t.hero.ctaModels}</Link>
+                </Button>
+              </div>
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-[1.05] mb-6">
-              {t.hero.title}
-            </h1>
-            <p className="text-muted-foreground text-lg leading-relaxed mb-10 max-w-xl">
-              {t.hero.subtitle}
-            </p>
-            <div className="flex flex-wrap gap-4">
-              <Button asChild size="lg">
-                <Link href="/konfigurator">
-                  {t.hero.ctaConfigure}
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link href="/modeller">{t.hero.ctaModels}</Link>
-              </Button>
+
+            {/* Hero visual */}
+            <div className="relative">
+              <div
+                className="absolute -inset-6 pointer-events-none"
+                style={{ background: 'radial-gradient(circle at 60% 40%, hsl(356 85% 41% / 0.28) 0%, transparent 70%)' }}
+              />
+              <div className="relative rounded-2xl border border-white/10 bg-card/60 p-3 shadow-2xl backdrop-blur-sm">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
+                  <Image
+                    src="/model-a.webp"
+                    alt="Måttbeställt fönstergaller i stål från Säkerhetab"
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-background/60 via-transparent to-transparent" />
+                </div>
+              </div>
+              <div className="absolute -bottom-4 -left-4 flex items-center gap-2 rounded-xl border border-white/10 bg-card px-4 py-2.5 shadow-xl">
+                <ShieldCheck className="h-5 w-5 text-primary" />
+                <span className="text-sm font-semibold text-white">Tillverkat i stål · {t.trust.warranty}</span>
+              </div>
             </div>
           </div>
         </div>

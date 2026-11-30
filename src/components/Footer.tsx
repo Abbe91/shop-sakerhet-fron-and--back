@@ -13,6 +13,7 @@ export default function Footer() {
     { href: '/modeller', label: t.nav.models },
     { href: '/konfigurator', label: t.nav.configurator },
     { href: '/sa-fungerar-det', label: t.nav.howItWorks },
+    { href: '/faq', label: 'Vanliga frågor' },
     { href: '/spara', label: 'Spåra order' },
     { href: '/om-oss', label: t.nav.about },
     { href: '/kontakt', label: t.nav.contact },
