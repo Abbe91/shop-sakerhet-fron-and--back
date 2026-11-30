@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type Stripe from 'stripe';
 import { stripeClient } from '@/lib/integrations/payment/stripe';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { markOrderPaid, markPaymentFailed, markPaymentCanceled, markOrderRefunded } from '@/lib/orders/payment.server';
+import { handleStripeEvent } from '@/lib/integrations/payment/stripeEvents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -46,62 +46,8 @@ export async function POST(request: Request) {
     }
   }
 
-  const orderIdOf = (meta?: Stripe.Metadata | null, ref?: string | null) => meta?.orderId ?? ref ?? null;
-
   try {
-    switch (event.type) {
-      case 'checkout.session.completed': {
-        // Synchronous methods (card) are paid here. Async methods (Klarna, Swish, bank
-        // debits) complete LATER via checkout.session.async_payment_succeeded — don't mark
-        // paid unless payment_status is already 'paid'.
-        const s = event.data.object as Stripe.Checkout.Session;
-        if (s.payment_status === 'paid') {
-          const orderId = orderIdOf(s.metadata, s.client_reference_id);
-          if (orderId) await markOrderPaid(orderId);
-        }
-        break;
-      }
-      case 'checkout.session.async_payment_succeeded': {
-        // Klarna / other delayed methods confirmed.
-        const s = event.data.object as Stripe.Checkout.Session;
-        const orderId = orderIdOf(s.metadata, s.client_reference_id);
-        if (orderId) await markOrderPaid(orderId);
-        break;
-      }
-      case 'checkout.session.async_payment_failed': {
-        const s = event.data.object as Stripe.Checkout.Session;
-        const orderId = orderIdOf(s.metadata, s.client_reference_id);
-        if (orderId) await markPaymentFailed(orderId);
-        break;
-      }
-      case 'payment_intent.succeeded': {
-        const pi = event.data.object as Stripe.PaymentIntent;
-        const orderId = orderIdOf(pi.metadata);
-        if (orderId) await markOrderPaid(orderId);
-        break;
-      }
-      case 'payment_intent.payment_failed': {
-        const pi = event.data.object as Stripe.PaymentIntent;
-        const orderId = orderIdOf(pi.metadata);
-        if (orderId) await markPaymentFailed(orderId);
-        break;
-      }
-      case 'checkout.session.expired':
-      case 'payment_intent.canceled': {
-        const obj = event.data.object as Stripe.Checkout.Session | Stripe.PaymentIntent;
-        const orderId = orderIdOf(obj.metadata, 'client_reference_id' in obj ? obj.client_reference_id : null);
-        if (orderId) await markPaymentCanceled(orderId);
-        break;
-      }
-      case 'charge.refunded': {
-        const charge = event.data.object as Stripe.Charge;
-        const orderId = orderIdOf(charge.metadata);
-        if (orderId) await markOrderRefunded(orderId);
-        break;
-      }
-      default:
-        break;
-    }
+    await handleStripeEvent(event);
 
     if (supabaseAdmin) {
       await supabaseAdmin.from('webhook_events').update({ status: 'processed', processed_at: new Date().toISOString() }).eq('provider', 'stripe').eq('idempotency_key', event.id);

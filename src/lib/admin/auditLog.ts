@@ -57,6 +57,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'marketing.occasion_update': 'Tillfälle ändrat',
   'marketing.occasion_create': 'Tillfälle tillagt',
   'marketing.occasion_delete': 'Tillfälle borttaget',
+  'integration.replay': 'Webhook ombearbetad',
   'user.create': 'Användare skapad',
   'user.set_role': 'Roll ändrad',
   'user.set_active': 'Användare aktiverad/inaktiverad',
@@ -68,6 +69,7 @@ export const ENTITY_LABEL: Record<string, string> = {
   email_templates: 'E-postmall', media: 'Media', shipping_rules: 'Frakt', discount_codes: 'Rabatt',
   price_settings: 'Pris', thickness_prices: 'Pris', extras: 'Tillägg', settings: 'Inställning', admin_users: 'Användare',
   marketing_contacts: 'Prenumerant', segments: 'Segment', campaigns: 'Kampanj', occasions: 'Tillfälle',
+  webhook_events: 'Webhook',
 };
 
 /** Filter tabs → the entities they cover (DB-filterable via .in). */

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { handleResendEvent, type ResendEvent } from '@/lib/integrations/email/resendEvents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,16 +23,13 @@ function verify(secret: string, headers: Headers, body: string): boolean {
   } catch { return false; }
 }
 
-// Advance-only ranking so a late "delivered" never downgrades "opened"/"clicked".
-const RANK: Record<string, number> = { queued: 0, sent: 1, delivered: 2, opened: 3, clicked: 4 };
-
 export async function POST(request: Request) {
   const secret = process.env.RESEND_WEBHOOK_SECRET;
   if (!secret) return NextResponse.json({ error: 'not configured' }, { status: 503 });
   const body = await request.text();
   if (!verify(secret, request.headers, body)) return NextResponse.json({ error: 'invalid signature' }, { status: 400 });
 
-  let event: { type: string; data?: { email_id?: string; to?: string[] } };
+  let event: ResendEvent;
   try { event = JSON.parse(body); } catch { return NextResponse.json({ error: 'bad json' }, { status: 400 }); }
 
   // Idempotency via webhook_events (unique provider+key).
@@ -41,28 +39,9 @@ export async function POST(request: Request) {
     if (error && (error as { code?: string }).code === '23505') return NextResponse.json({ received: true, duplicate: true });
   }
 
-  const emailId = event.data?.email_id ?? '';
-  const to = event.data?.to?.[0] ?? '';
-  if (supabaseAdmin && emailId) {
-    const { data } = await supabaseAdmin.from('campaign_recipients').select('id, status').eq('message_id', emailId).maybeSingle();
-    const r = data as { id: string; status: string } | null;
-    if (r) {
-      const now = new Date().toISOString();
-      const setTo = (status: string, extra: Record<string, unknown> = {}) => supabaseAdmin!.from('campaign_recipients').update({ status, ...extra }).eq('id', r.id);
-      switch (event.type) {
-        case 'email.delivered': if ((RANK[r.status] ?? 0) < RANK.delivered) await setTo('delivered'); break;
-        case 'email.opened': if ((RANK[r.status] ?? 0) < RANK.opened) await setTo('opened', { opened_at: now }); break;
-        case 'email.clicked': if ((RANK[r.status] ?? 0) < RANK.clicked) await setTo('clicked', { clicked_at: now }); break;
-        case 'email.bounced': await setTo('bounced'); break;
-        default: break;
-      }
-    }
+  await handleResendEvent(event);
+  if (supabaseAdmin) {
+    await supabaseAdmin.from('webhook_events').update({ status: 'processed', processed_at: new Date().toISOString() }).eq('provider', 'resend').eq('idempotency_key', request.headers.get('svix-id') ?? '');
   }
-
-  // Hard bounces & complaints → suppress the contact so it's never e-mailed again.
-  if (supabaseAdmin && to && (event.type === 'email.bounced' || event.type === 'email.complained')) {
-    await supabaseAdmin.from('marketing_contacts').update({ suppressed: true, suppression_reason: event.type.replace('email.', '') }).ilike('email', to);
-  }
-
   return NextResponse.json({ received: true });
 }
