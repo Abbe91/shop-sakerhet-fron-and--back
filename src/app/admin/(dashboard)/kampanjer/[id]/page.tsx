@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireRole } from '@/lib/admin/auth';
-import { getCampaign, listActiveDiscounts } from '@/lib/admin/campaigns';
+import { getCampaign, listActiveDiscounts, getRecipientStats, getCampaignAttribution } from '@/lib/admin/campaigns';
 import { listSegments } from '@/lib/admin/segments';
 import { getPreviewBase } from '@/lib/marketing/send';
 import PageHeader from '@/components/admin/ui/PageHeader';
@@ -15,6 +15,10 @@ export default async function CampaignPage({ params }: { params: { id: string } 
     getCampaign(params.id), listSegments(), listActiveDiscounts(), getPreviewBase(),
   ]);
   if (!campaign) notFound();
+  const started = campaign.status === 'sent' || campaign.status === 'sending';
+  const [stats, attribution] = started
+    ? await Promise.all([getRecipientStats(params.id), getCampaignAttribution(params.id)])
+    : [null, null];
 
   return (
     <div className="max-w-5xl">
@@ -27,6 +31,8 @@ export default async function CampaignPage({ params }: { params: { id: string } 
         segments={segments.map((s) => ({ id: s.id, name: s.name, eligible: s.eligible }))}
         discounts={discounts}
         previewBase={previewBase}
+        stats={stats}
+        attribution={attribution}
       />
     </div>
   );

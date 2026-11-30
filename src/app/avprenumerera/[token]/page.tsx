@@ -2,13 +2,15 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { unsubscribeByToken } from '@/lib/marketing/consent';
+import { markCampaignUnsubscribed } from '@/lib/marketing/send';
 import ResubscribeButton from '@/components/ResubscribeButton';
 
 export const metadata: Metadata = { title: 'Avprenumeration', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-export default async function Unsubscribe({ params }: { params: { token: string } }) {
+export default async function Unsubscribe({ params, searchParams }: { params: { token: string }; searchParams: { c?: string } }) {
   const res = await unsubscribeByToken(params.token);
+  if (res.ok && res.email && searchParams.c) await markCampaignUnsubscribed(searchParams.c, res.email);
 
   return (
     <div className="max-w-xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-20 text-center">

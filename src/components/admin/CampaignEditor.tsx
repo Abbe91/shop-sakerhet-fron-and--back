@@ -9,7 +9,8 @@ import ConfirmDialog from '@/components/admin/ui/ConfirmDialog';
 import { renderCampaignHtml } from '@/lib/marketing/render';
 import { newBlock, type Block, type BlockType, type RenderContext } from '@/lib/marketing/blocks';
 import { updateCampaign, sendTest, sendNow, scheduleCampaign, deleteCampaign } from '@/lib/admin/campaignActions';
-import type { CampaignDetail } from '@/lib/admin/campaigns';
+import { formatKronor } from '@/lib/money';
+import type { CampaignDetail, RecipientStats } from '@/lib/admin/campaigns';
 import type { PreviewBase } from '@/lib/marketing/send';
 
 const field = 'w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
@@ -19,12 +20,14 @@ const ADD_TYPES: { type: BlockType; label: string }[] = [
 ];
 
 export default function CampaignEditor({
-  campaign, segments, discounts, previewBase,
+  campaign, segments, discounts, previewBase, stats, attribution,
 }: {
   campaign: CampaignDetail;
   segments: { id: string; name: string; eligible: number }[];
   discounts: { id: string; code: string }[];
   previewBase: PreviewBase;
+  stats?: RecipientStats | null;
+  attribution?: { orders: number; revenueOre: number } | null;
 }) {
   const router = useRouter();
   const sent = campaign.status === 'sent';
@@ -168,6 +171,23 @@ export default function CampaignEditor({
         <div className="rounded-2xl border border-border bg-card p-3 shadow-admin overflow-hidden">
           <iframe title="Förhandsvisning" srcDoc={html} className="w-full rounded-lg bg-white" style={{ height: 520, maxWidth: device === 'mobile' ? 360 : '100%', margin: '0 auto', display: 'block' }} />
         </div>
+
+        {stats && (
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-admin">
+            <h3 className="font-bold text-foreground mb-3">Statistik</h3>
+            <div className="grid grid-cols-3 gap-y-3 text-center">
+              {([['Skickade', stats.sent + stats.delivered + stats.opened + stats.clicked], ['Levererade', stats.delivered + stats.opened + stats.clicked], ['Öppnade', stats.opened + stats.clicked], ['Klickade', stats.clicked], ['Avreg.', stats.unsubscribed], ['Studsade', stats.bounced]] as const).map(([label, n]) => (
+                <div key={label}><div className="text-lg font-black text-foreground">{n}</div><div className="text-[11px] text-muted-foreground">{label}</div></div>
+              ))}
+            </div>
+            {attribution && (
+              <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Tillskrivna köp</span>
+                <span className="text-foreground font-semibold">{attribution.orders} st · {formatKronor(attribution.revenueOre)}</span>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="rounded-2xl border border-border bg-card p-4 shadow-admin space-y-3">
           <div className="text-sm text-muted-foreground">Mottagare: <span className="text-foreground font-semibold">{recipientCount}</span></div>

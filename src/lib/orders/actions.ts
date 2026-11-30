@@ -132,6 +132,7 @@ export async function createOrder(input: unknown): Promise<CreateOrderResult> {
       // Proof the customer checked the measurements and approved the spec (no drawing wait).
       spec_confirmed_at: now,
       spec_confirmed_ip: clientIp(),
+      utm_campaign: d.utmCampaign,
       reference: d.reference,
       placed_at: now,
     })

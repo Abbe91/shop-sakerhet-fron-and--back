@@ -22,7 +22,8 @@ export function createResendProvider(apiKey: string, from: string): EmailProvide
           }),
         });
         if (!res.ok) return { ok: false, error: `Resend ${res.status}` };
-        return { ok: true };
+        const body = (await res.json().catch(() => ({}))) as { id?: string };
+        return { ok: true, id: body.id };
       } catch (e) {
         return { ok: false, error: String(e) };
       }

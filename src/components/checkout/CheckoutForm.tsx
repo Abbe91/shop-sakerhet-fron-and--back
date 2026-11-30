@@ -126,6 +126,7 @@ export default function CheckoutForm() {
       wantsInstallation,
       discountCode: appliedCode,
       marketingConsent: fd.get('marketingConsent') === 'on',
+      utmCampaign: (typeof window !== 'undefined' && localStorage.getItem('utm_campaign')) || '',
       paymentMethod: customerType === 'business' && invoice.eligible ? paymentMethod : 'online',
       specConfirmed: fd.get('specConfirmed') === 'on',
       termsAccepted: fd.get('terms') === 'on',

@@ -9,5 +9,6 @@ export interface EmailMessage {
 
 export interface EmailProvider {
   readonly id: string;
-  send(msg: EmailMessage): Promise<{ ok: boolean; error?: string }>;
+  /** `id` is the provider's message id (e.g. Resend email_id), when available. */
+  send(msg: EmailMessage): Promise<{ ok: boolean; id?: string; error?: string }>;
 }

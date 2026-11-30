@@ -55,6 +55,16 @@ deferred, derived, or needing the owner's confirmation.
 - [ ] **Attach media to models/content.** The media library (upload/alt/delete, public URLs) is
   live; wiring those URLs into model images / content blocks / email bodies is a follow-up.
 
+## Kampanjer (e-postmarknadsföring)
+
+- [ ] **Scheduled-campaign dispatcher.** `/api/cron/campaigns` sends due scheduled campaigns but needs
+  an external trigger: set `CRON_SECRET` and point a scheduler (Netlify Scheduled Function or Supabase
+  pg_cron + pg_net) at `POST /api/cron/campaigns` with `Authorization: Bearer <CRON_SECRET>` every ~5 min.
+  Until then, "Skicka nu" works and "Schemalägg" just stores the time. _(owner/deploy)_
+- [ ] **Resend for real sends + stats.** Verify the `info@sakerhetab.se` domain in Resend (SPF/DKIM),
+  set `RESEND_API_KEY`, and add a webhook to `/api/webhooks/resend` with `RESEND_WEBHOOK_SECRET` to get
+  delivered/opened/clicked/bounced stats + auto-suppression. In dev everything logs instead. _(owner/deploy)_
+
 ## Platform notes
 
 - [x] **Next.js security advisory — DONE (2026-11-24).** Bumped **both** repos to the latest

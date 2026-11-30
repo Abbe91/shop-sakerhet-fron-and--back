@@ -1,7 +1,10 @@
 import 'server-only';
 
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { campaignSlug } from '@/lib/marketing/slug';
 import type { Block } from '@/lib/marketing/blocks';
+
+const PAID = new Set(['paid', 'in_production', 'ready_to_ship', 'shipped', 'delivered', 'completed', 'invoiced']);
 
 export interface CampaignSummary {
   id: string; name: string; subject: string; status: string; sentCount: number; scheduledAt: string | null; sentAt: string | null; createdAt: string;
@@ -55,4 +58,36 @@ export async function getRecipientStats(id: string): Promise<RecipientStats> {
   const s = { ...empty, total: rows.length };
   for (const r of rows) if (r.status in s) (s as Record<string, number>)[r.status] += 1;
   return s;
+}
+
+/** Orders/revenue attributed to a campaign via UTM slug or its discount code, within 30 days of send. */
+export async function getCampaignAttribution(id: string): Promise<{ orders: number; revenueOre: number }> {
+  const zero = { orders: 0, revenueOre: 0 };
+  if (!supabaseAdmin) return zero;
+  const { data: c } = await supabaseAdmin.from('campaigns').select('name, discount_code_id, sent_at').eq('id', id).maybeSingle();
+  const camp = c as { name: string; discount_code_id: string | null; sent_at: string | null } | null;
+  if (!camp) return zero;
+
+  const slug = campaignSlug(camp.name);
+  let code = '';
+  if (camp.discount_code_id) {
+    const { data: d } = await supabaseAdmin.from('discount_codes').select('code').eq('id', camp.discount_code_id).maybeSingle();
+    code = (d as { code: string } | null)?.code ?? '';
+  }
+  const filters: string[] = [];
+  if (slug) filters.push(`utm_campaign.eq.${slug}`);
+  if (code) filters.push(`discount_code.ilike.${code}`);
+  if (filters.length === 0) return zero;
+
+  const { data: orders } = await supabaseAdmin.from('orders').select('total_ore, status, placed_at, created_at').or(filters.join(',')).limit(2000);
+  const start = camp.sent_at ? new Date(camp.sent_at).getTime() : 0;
+  const end = camp.sent_at ? start + 30 * 86_400_000 : Infinity;
+  let count = 0, revenueOre = 0;
+  for (const o of (orders ?? []) as { total_ore: number; status: string; placed_at: string | null; created_at: string }[]) {
+    const t = new Date(o.placed_at ?? o.created_at).getTime();
+    if (camp.sent_at && (t < start || t > end)) continue;
+    if (!PAID.has(o.status)) continue;
+    count += 1; revenueOre += o.total_ore;
+  }
+  return { orders: count, revenueOre };
 }

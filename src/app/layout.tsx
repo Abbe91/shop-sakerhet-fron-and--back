@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import './globals.css';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import UtmCapture from '@/components/UtmCapture';
 import { CartProvider } from '@/components/cart/CartProvider';
 
 const inter = Inter({ variable: '--font-inter', subsets: ['latin'], display: 'swap' });
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           children
         ) : (
           <CartProvider>
+            <UtmCapture />
             <Header />
             <main className="flex-1">{children}</main>
             <Footer />

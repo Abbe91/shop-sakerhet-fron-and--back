@@ -8,6 +8,7 @@ import { computePrice } from '@/lib/pricing/calculate';
 import { listSubscribers, toProjection } from '@/lib/admin/subscribers';
 import { matchesSegment, isCampaignEligible, type SegmentCriteria } from './segment';
 import { renderCampaignHtml, renderCampaignText } from './render';
+import { campaignSlug } from './slug';
 import type { Block, RenderContext } from './blocks';
 
 export interface CampaignRow {
@@ -41,6 +42,14 @@ export async function countRecipients(c: Pick<CampaignRow, 'all_consented' | 'se
   return (await resolveRecipients(c)).length;
 }
 
+/** Mark a campaign recipient as unsubscribed (attribution from the per-campaign unsubscribe link). */
+export async function markCampaignUnsubscribed(campaignId: string, email: string): Promise<void> {
+  if (!supabaseAdmin) return;
+  try {
+    await supabaseAdmin.from('campaign_recipients').update({ status: 'unsubscribed' }).eq('campaign_id', campaignId).ilike('email', email);
+  } catch { /* best-effort */ }
+}
+
 async function baseContext(c: CampaignRow): Promise<Omit<RenderContext, 'unsubscribeUrl'>> {
   const site = getSiteUrl();
   let brand = 'Säkerhetab', companyLine = 'Säkerhetab';
@@ -64,8 +73,7 @@ async function baseContext(c: CampaignRow): Promise<Omit<RenderContext, 'unsubsc
     if (d) discount = { code: d.code, description: d.kind === 'percent' ? `${d.value}% rabatt i kassan` : 'Rabatt i kassan' };
   }
 
-  const slug = (c.name || c.id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || c.id;
-  const utmQuery = `utm_source=email&utm_medium=campaign&utm_campaign=${encodeURIComponent(slug)}`;
+  const utmQuery = `utm_source=email&utm_medium=campaign&utm_campaign=${encodeURIComponent(campaignSlug(c.name, c.id))}`;
   return { logoUrl: `${site}/Logo_galler.png`, companyName: brand, companyLine, siteUrl: site, modelFromPrices, discount, utmQuery, previewText: c.preview_text };
 }
 
@@ -120,7 +128,7 @@ export async function sendCampaignNow(id: string): Promise<{ ok: true; sent: num
   let sent = 0, failed = 0, i = 0;
   for (const row of (queued ?? []) as { id: string; email: string }[]) {
     const token = tokenByEmail.get(row.email.toLowerCase()) ?? 'unknown';
-    const unsubscribeUrl = `${site}/avprenumerera/${token}`;
+    const unsubscribeUrl = `${site}/avprenumerera/${token}?c=${id}`;
     const ctx: RenderContext = { ...base, unsubscribeUrl };
     const html = renderCampaignHtml(c.blocks, ctx);
     const text = renderCampaignText(c.blocks, ctx);
@@ -128,7 +136,7 @@ export async function sendCampaignNow(id: string): Promise<{ ok: true; sent: num
       to: row.email, subject: c.subject || c.name, text, html,
       headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     });
-    if (res.ok) { sent += 1; await supabaseAdmin.from('campaign_recipients').update({ status: 'sent', sent_at: new Date().toISOString() }).eq('id', row.id); }
+    if (res.ok) { sent += 1; await supabaseAdmin.from('campaign_recipients').update({ status: 'sent', sent_at: new Date().toISOString(), message_id: res.id ?? '' }).eq('id', row.id); }
     else { failed += 1; await supabaseAdmin.from('campaign_recipients').update({ status: 'failed', error: res.error ?? '' }).eq('id', row.id); }
     if (++i % 20 === 0) await new Promise((r) => setTimeout(r, 300)); // gentle rate limit
   }
