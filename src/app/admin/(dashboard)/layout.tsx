@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/admin/auth';
 import { getSidebarBadges } from '@/lib/admin/queries';
+import { getUpcomingReminders } from '@/lib/admin/occasions';
 import AdminChrome from '@/components/admin/AdminChrome';
 
 export const dynamic = 'force-dynamic';
@@ -17,9 +18,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   const badges = await getSidebarBadges();
+  const reminders = admin.role === 'production' ? [] : await getUpcomingReminders();
 
   return (
-    <AdminChrome role={admin.role} email={admin.email} name={admin.fullName} badges={badges}>
+    <AdminChrome role={admin.role} email={admin.email} name={admin.fullName} badges={badges} reminders={reminders}>
       {children}
     </AdminChrome>
   );

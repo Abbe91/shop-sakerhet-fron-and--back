@@ -4,6 +4,8 @@ import {
   CreditCard, Truck, XCircle, ArrowRight,
 } from 'lucide-react';
 import { getDashboardData } from '@/lib/admin/dashboard';
+import { getUpcomingReminders } from '@/lib/admin/occasions';
+import CreateDraftButton from '@/components/admin/CreateDraftButton';
 import PageHeader from '@/components/admin/ui/PageHeader';
 import StatCard from '@/components/admin/ui/StatCard';
 import Panel from '@/components/admin/ui/Panel';
@@ -17,6 +19,7 @@ const ACTIVITY_ICON = { order: Package, payment: CreditCard, production: Factory
 
 export default async function AdminOverview() {
   const d = await getDashboardData();
+  const reminders = await getUpcomingReminders();
 
   const activity: ActivityEntry[] = d.activity.map((a) => ({
     icon: ACTIVITY_ICON[a.kind], color: a.color, title: a.title, subtitle: a.subtitle, at: a.at,
@@ -28,6 +31,17 @@ export default async function AdminOverview() {
   return (
     <div>
       <PageHeader title="Översikt" subtitle="Välkommen tillbaka, Abbe — här är läget idag." />
+
+      {reminders.length > 0 && (
+        <div className="mb-6 space-y-2">
+          {reminders.slice(0, 2).map((r) => (
+            <div key={r.key} className="flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+              <span className="text-sm text-amber-100 flex-1"><strong>{r.name}</strong> om {r.daysUntil === 0 ? 'idag' : `${r.daysUntil} dagar`} ({r.date}) — dags att skapa en kampanj?</span>
+              <CreateDraftButton occasionKey={r.key} />
+            </div>
+          ))}
+        </div>
+      )}
 
       {d.bankgiroMissing && (
         <div className="mb-6 flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
