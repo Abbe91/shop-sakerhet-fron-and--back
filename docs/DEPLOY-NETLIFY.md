@@ -31,9 +31,10 @@ Netlify → Site → **Settings → Environment variables**. Add these (values f
 - `SUPABASE_SERVICE_ROLE_KEY`  ← secret, server-only
 
 **Required — site URL (used for e-mail links, Stripe redirects, unsubscribe links):**
-- `SITE_URL` = your final shop URL, e.g. `https://shop.sakerhetab.se`
-  (until the custom domain is live you can leave it unset — the code falls back to Netlify's
-  auto `URL`; set it once the domain is attached and redeploy.)
+- `SITE_URL` = `https://shop.sakerhetab.se`
+  (This is the **only** site-URL variable — there is no `NEXT_PUBLIC_SITE_URL`. It's used
+  server-side for e-mail links, Stripe redirects and unsubscribe links. If unset, the code falls
+  back to Netlify's auto `URL`, but set it explicitly so links are always the real domain.)
 
 **Payments — Stripe (test now, live later):**
 - `STRIPE_SECRET_KEY`
@@ -61,46 +62,51 @@ Then trigger a deploy (**Deploys → Trigger deploy → Deploy site**).
 - Open the Netlify URL (`https://<your-site>.netlify.app`). Storefront + `/admin/login` should load.
 - Log in to `/admin` with your owner account. If data loads, Supabase env is correct.
 
-## 4. Custom domain (one.com)
+## 4. Custom domain
 
-Attach your domain in Netlify, then point DNS at one.com.
+`sakerhetab.se` is managed by **Netlify DNS**, and **`shop.sakerhetab.se` is already connected**
+to this type of site — so there's nothing to do at one.com for DNS.
 
-1. Netlify → Site → **Domain management → Add a domain** → enter e.g. `shop.sakerhetab.se`.
-2. At **one.com** (DNS settings for the domain) add the record Netlify shows:
-   - **Subdomain** (`shop.sakerhetab.se`): a `CNAME` record → `<your-site>.netlify.app`.
-   - **Apex/root** (`sakerhetab.se`): an `A` record → `75.2.60.5` (Netlify's load balancer), or an
-     `ALIAS`/`ANAME` → `<your-site>.netlify.app` if one.com supports it.
-3. Wait for DNS to propagate; Netlify auto-provisions HTTPS (Let's Encrypt).
-4. Set `SITE_URL` to the final `https://…` domain and **redeploy** so e-mail/Stripe/unsubscribe links
+1. In Netlify → Site → **Domain management**, confirm `shop.sakerhetab.se` points to this site
+   (Netlify DNS handles the record automatically; no manual A/CNAME needed).
+2. HTTPS is auto-provisioned by Netlify.
+3. Set `SITE_URL = https://shop.sakerhetab.se` and **redeploy** so e-mail/Stripe/unsubscribe links
    use the real domain.
+
+> one.com is only the registrar here; DNS lives on Netlify, so all records (including the Resend
+> SPF/DKIM in step 5) are added in **Netlify → Domains → DNS**, not at one.com.
 
 ## 5. Webhooks (after the domain is live)
 
 **Stripe** (Dashboard → Developers → Webhooks → Add endpoint):
-- URL: `https://<domain>/api/webhooks/stripe`
+- URL: `https://shop.sakerhetab.se/api/webhooks/stripe`
 - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
   `checkout.session.async_payment_failed`, `payment_intent.succeeded`,
   `payment_intent.payment_failed`, `charge.refunded` (expired/canceled optional).
 - Copy the endpoint's **Signing secret** (`whsec_…`) into `STRIPE_WEBHOOK_SECRET` and redeploy.
 
 **Resend** (for real sends + campaign stats):
-- Verify the `sakerhetab.se` domain in Resend (add the SPF/DKIM records at one.com), set `RESEND_API_KEY`.
-- Add a webhook → `https://<domain>/api/webhooks/resend`, put its signing secret in
+- Verify the `sakerhetab.se` domain in Resend. Add the SPF/DKIM records it gives you in
+  **Netlify → Domains → `sakerhetab.se` → DNS** (not one.com). Set `RESEND_API_KEY`.
+- Add a webhook → `https://shop.sakerhetab.se/api/webhooks/resend`, put its signing secret in
   `RESEND_WEBHOOK_SECRET`.
 - Until configured, all e-mail is logged (dev mode), not sent.
 
-## 6. Scheduled campaigns (optional)
+## 6. Scheduled campaigns
 
-"Skicka nu" works without this; only *scheduled* campaigns need a trigger.
-- Set `CRON_SECRET` to a long random string.
-- Option A — **Netlify Scheduled Functions**: add a small scheduled function that `POST`s to
-  `https://<domain>/api/cron/campaigns` with header `Authorization: Bearer <CRON_SECRET>` every ~5 min.
-- Option B — **Supabase pg_cron + pg_net** or any external cron hitting the same endpoint.
+"Skicka nu" works without this; only *scheduled* campaigns need a timed trigger — and that's now
+**built in**: `netlify/functions/campaign-cron.mjs` is a Netlify Scheduled Function that runs every
+5 minutes and POSTs to `/api/cron/campaigns` with the secret.
+
+To enable it, just set **`CRON_SECRET`** (a long random string) in Netlify env vars and deploy. The
+function is a no-op until that's set. You can see its runs under **Netlify → Logs → Functions →
+campaign-cron**, and adjust the cadence via the `schedule` in that file.
 
 ## Notes
 
 - The Netlify Next.js runtime turns server code into functions automatically — no manual function
-  config needed for the webhook/cron routes.
+  config needed for the webhook/cron routes. The scheduled function above lives in `netlify/functions/`
+  and is deployed alongside the runtime.
 - If a build fails fetching Google Fonts (Inter) it's a transient network blip — retry the deploy.
 - `.env*` is gitignored; only `.env.example` (placeholders) is in the repo. Set real values only in
   Netlify's environment variables.
